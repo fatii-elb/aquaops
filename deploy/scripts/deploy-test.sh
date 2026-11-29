@@ -233,7 +233,9 @@ env_value() {   # last assignment of KEY in the env file, quotes removed
     sed -n -E "s/^[[:space:]]*$1[[:space:]]*=[[:space:]]*//p" "$ENV_FILE" | tail -n 1 \
         | sed -E 's/^"(.*)"$/\1/; s/^'\''(.*)'\''$/\1/; s/[[:space:]]+$//'
 }
-required=(DB_HOST DB_USER DB_PASSWORD KAFKA_BOOTSTRAP_SERVERS KEYCLOAK_ISSUER_URI)
+# SIMULATOR_API_KEY: shared by the simulator and the gateway, required by
+# compose.yml since SCRUM-65 (checked here too, so a missing key is named).
+required=(DB_HOST DB_USER DB_PASSWORD KAFKA_BOOTSTRAP_SERVERS KEYCLOAK_ISSUER_URI SIMULATOR_API_KEY)
 # With compose.infra.yml: Keycloak admin, and the secret of the "aquaops-audit"
 # client (login audit, read by the realm import and by assets-service).
 [ "$WITH_INFRA" != true ] \
@@ -250,6 +252,9 @@ for k in IMAGE_TAG IMAGE_NAMESPACE; do
     fi
 done
 unset v
+# What this run read (never a value): compare with the file on the host if
+# Compose later disagrees with the checks above (NFR-08 run of 29/11/2026).
+log "env file $ENV_FILE: $(grep -cE '^[[:space:]]*[A-Za-z_][A-Za-z0-9_]*[[:space:]]*=' "$ENV_FILE") keys, modified $(date -u -r "$ENV_FILE" +%Y-%m-%dT%H:%M:%SZ), required keys set"
 
 # Registry: first path element of the namespace, only if it is a host name.
 first="${IMAGE_NAMESPACE%%/*}"
