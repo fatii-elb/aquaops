@@ -1,0 +1,17 @@
+# T-06 - Installation et configuration de Wazuh (Surveillance de sécurité)
+# Date : 2026-11-29
+
+## Installation
+Wazuh v4.7.0 déployé via Docker Compose (`deploy/wazuh/docker-compose.wazuh.yml`) sur la VM.
+3 conteneurs : Manager, Indexer, Dashboard.
+
+## Résultat
+- Indexer : Opensearch status "green" (après initialisation manuelle via securityadmin.sh).
+- Dashboard : répond HTTP 302 sur le port 443 (prêt pour la connexion).
+- Manager : composants Wazuh actifs (analysisd, remoted, syscheckd, etc.).
+
+## Configuration des logs
+Les sources de journaux (Keycloak, Gateway, ModSecurity) sont configurées dans `deploy/wazuh/ossec.conf`.
+
+## Preuve
+Les logs d'installation et l'état `green` sont consultables dans les logs du conteneur.
