@@ -1,0 +1,24 @@
+
+Starting wazuh-logtest v4.7.0
+Type one log per line
+
+**Phase 1: Completed pre-decoding.
+	full event: '{"timestamp":"2026-11-29T19:40:05Z","type":"LOGIN_ERROR","clientId":"aquaops-web","ipAddress":"10.0.2.2","error":"invalid_user_credentials"}'
+
+**Phase 2: Completed decoding.
+	name: 'json'
+	clientId: 'aquaops-web'
+	error: 'invalid_user_credentials'
+	ipAddress: '10.0.2.2'
+	timestamp: '2026-11-29T19:40:05Z'
+
+	type: 'LOGIN_ERROR'
+
+**Phase 3: Completed filtering (rules).
+	id: '1002'
+	level: '2'
+	description: 'Unknown problem somewhere in the system.'
+	groups: '['syslog', 'errors']'
+	firedtimes: '1'
+	gpg13: '['4.3']'
+	mail: 'False'

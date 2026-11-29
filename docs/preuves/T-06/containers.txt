@@ -1,0 +1,4 @@
+NAMES                     STATUS
+wazuh-wazuh.dashboard-1   Up 10 minutes
+wazuh-wazuh.manager-1     Up 10 minutes
+wazuh-wazuh.indexer-1     Up 10 minutes
