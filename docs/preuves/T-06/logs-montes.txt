@@ -1,0 +1,6 @@
+total 20
+drwxr-xr-x 2 1000 1000 4096 Nov 29 18:38 .
+drwxr-xr-x 1 root root 4096 Nov 29 18:42 ..
+-rw-rw-r-- 1 1000 1000  113 Nov 29 18:38 gateway.log
+-rw-rw-r-- 1 1000 1000  141 Nov 29 18:38 keycloak.log
+-rw-rw-r-- 1 1000 1000  161 Nov 29 18:38 modsecurity.log

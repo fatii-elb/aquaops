@@ -23,3 +23,6 @@ Thumbs.db
 .env
 .env.*
 !.env.example
+deploy/wazuh/.env
+deploy/wazuh/config/wazuh_indexer_ssl_certs/
+deploy/wazuh/.env
