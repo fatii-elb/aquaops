@@ -31,4 +31,4 @@ versionnés (config/wazuh_indexer_ssl_certs/ est dans .gitignore).
    et non plus manuellement. Une première tentative, sans certificats, avait nécessité securityadmin.
 5. La VM (8 Go) partage sa mémoire avec les services AquaOps ; l'indexer démarre en plusieurs
    minutes (ram.txt).
-6. Alertes non vérifiées dans le dashboard : à compléter par une capture après connexion.
+6. Dashboard : connexion vérifiée via tunnel SSH, il affiche 0 agent. Aucune donnée AquaOps n est remontée, les logs ne sont décodés que via wazuh-logtest.
