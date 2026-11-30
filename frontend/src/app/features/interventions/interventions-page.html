@@ -1,0 +1,149 @@
+<app-shell title="Interventions" active="interventions">
+  <div class="mx-auto w-full max-w-7xl px-space-xl pb-space-3xl pt-space-xl">
+    <p class="mb-space-lg font-body-md text-body-md text-secondary">
+      @if (isTechnicianOnly()) {
+        Vos interventions : planifiées, en cours et terminées. Les plus récentes d'abord.
+      } @else {
+        Toutes les interventions du réseau : affectation aux équipes et suivi du statut. Les plus récentes d'abord.
+      }
+    </p>
+
+    @if (interventionId) {
+      <p data-testid="linked" class="mb-space-md rounded-xl bg-primary-fixed px-space-md py-space-sm font-label-md text-label-md text-on-primary-fixed-variant">
+        Intervention INT-{{ interventionId }} uniquement. Cliquez sur « Réinitialiser » pour voir toute la liste.
+      </p>
+    }
+
+    <!-- ===== Filtres ===== -->
+    <form (ngSubmit)="apply()" aria-label="Filtres des interventions" class="mb-space-lg grid grid-cols-1 items-end gap-space-md rounded-xl bg-surface-container-lowest p-space-lg shadow-sm md:grid-cols-2 lg:grid-cols-4">
+      <label class="flex flex-col gap-1 lg:col-span-2">
+        <span class="font-label-sm text-label-sm font-semibold uppercase tracking-wider text-secondary">Recherche</span>
+        <input type="text" name="q" [(ngModel)]="q" placeholder="Équipe, technicien, n° d'incident ou d'intervention" data-testid="filter-q"
+          class="rounded-lg bg-surface-container-low px-space-md py-space-sm font-body-md text-body-md text-on-surface placeholder:text-secondary focus:outline-none focus:ring-1 focus:ring-primary" />
+      </label>
+      <label class="flex flex-col gap-1">
+        <span class="font-label-sm text-label-sm font-semibold uppercase tracking-wider text-secondary">Statut</span>
+        <select name="status" [(ngModel)]="status" data-testid="filter-status"
+          class="rounded-lg bg-surface-container-low px-space-md py-space-sm font-body-md text-body-md text-on-surface focus:outline-none focus:ring-1 focus:ring-primary">
+          <option value="">Tous</option>
+          @for (s of statuses; track s) {
+            <option [value]="s">{{ labels[s] }}</option>
+          }
+        </select>
+      </label>
+      <label class="flex flex-col gap-1">
+        <span class="font-label-sm text-label-sm font-semibold uppercase tracking-wider text-secondary">Équipe</span>
+        <input type="text" name="team" [(ngModel)]="team" data-testid="filter-team"
+          class="rounded-lg bg-surface-container-low px-space-md py-space-sm font-body-md text-body-md text-on-surface focus:outline-none focus:ring-1 focus:ring-primary" />
+      </label>
+      @if (!isTechnicianOnly()) {
+        <label class="flex flex-col gap-1">
+          <span class="font-label-sm text-label-sm font-semibold uppercase tracking-wider text-secondary">Technicien</span>
+          <input type="text" name="assignedTo" [(ngModel)]="assignedTo" [disabled]="mineOnly" data-testid="filter-technician"
+            class="rounded-lg bg-surface-container-low px-space-md py-space-sm font-body-md text-body-md text-on-surface focus:outline-none focus:ring-1 focus:ring-primary disabled:opacity-50" />
+        </label>
+      }
+      <label class="flex flex-col gap-1">
+        <span class="font-label-sm text-label-sm font-semibold uppercase tracking-wider text-secondary">N° d'incident</span>
+        <input type="text" inputmode="numeric" name="incidentId" [(ngModel)]="incidentId" data-testid="filter-incident"
+          class="rounded-lg bg-surface-container-low px-space-md py-space-sm font-body-md text-body-md text-on-surface focus:outline-none focus:ring-1 focus:ring-primary" />
+      </label>
+      <label class="flex flex-col gap-1">
+        <span class="font-label-sm text-label-sm font-semibold uppercase tracking-wider text-secondary">Du</span>
+        <input type="date" name="from" [(ngModel)]="from" data-testid="filter-from"
+          class="rounded-lg bg-surface-container-low px-space-md py-space-sm font-body-md text-body-md text-on-surface focus:outline-none focus:ring-1 focus:ring-primary" />
+      </label>
+      <label class="flex flex-col gap-1">
+        <span class="font-label-sm text-label-sm font-semibold uppercase tracking-wider text-secondary">Au</span>
+        <input type="date" name="to" [(ngModel)]="to" data-testid="filter-to"
+          class="rounded-lg bg-surface-container-low px-space-md py-space-sm font-body-md text-body-md text-on-surface focus:outline-none focus:ring-1 focus:ring-primary" />
+      </label>
+      @if (!isTechnicianOnly()) {
+        <label class="flex items-center gap-space-sm font-label-md text-label-md text-on-surface">
+          <input type="checkbox" name="mineOnly" [(ngModel)]="mineOnly" data-testid="filter-mine" />
+          Mes interventions
+        </label>
+      }
+      <div class="flex gap-space-sm lg:col-start-4">
+        <button type="submit" data-testid="apply"
+          class="flex-1 rounded-lg bg-primary px-space-lg py-space-sm font-label-md text-label-md font-semibold text-on-primary transition-colors hover:bg-primary-container">Filtrer</button>
+        <button type="button" (click)="reset()" data-testid="reset"
+          class="rounded-lg bg-surface-container-high px-space-lg py-space-sm font-label-md text-label-md font-semibold text-on-surface transition-colors hover:bg-surface-container-highest">Réinitialiser</button>
+      </div>
+    </form>
+
+    @if (actionError()) {
+      <p role="alert" data-testid="action-error"
+        class="mb-space-md rounded-xl bg-error-container px-space-md py-space-sm font-label-md text-label-md text-on-error-container">{{ actionError() }}</p>
+    }
+
+    <!-- ===== Liste ===== -->
+    <section aria-label="Interventions" class="overflow-x-auto rounded-xl bg-surface-container-lowest pt-space-md shadow-sm">
+      @if (loading() && !loaded()) {
+        <app-state-block kind="loading" />
+      } @else if (error()) {
+        <app-state-block kind="error" [message]="error()!" (retry)="retry()" />
+      } @else if (items().length === 0) {
+        <app-state-block kind="empty" icon="engineering" title="Aucune intervention"
+          message="Aucune intervention ne correspond à ces filtres." />
+      } @else {
+        <table class="w-full text-left">
+          <thead class="bg-surface-container-low">
+            <tr class="font-label-sm text-label-sm uppercase tracking-wider text-secondary">
+              <th scope="col" class="px-space-lg py-space-sm font-semibold">Intervention</th>
+              <th scope="col" class="px-space-lg py-space-sm font-semibold">Incident</th>
+              <th scope="col" class="px-space-lg py-space-sm font-semibold">Équipe / technicien</th>
+              <th scope="col" class="px-space-lg py-space-sm font-semibold">Statut</th>
+              <th scope="col" class="px-space-lg py-space-sm font-semibold">Créée le</th>
+              <th scope="col" class="px-space-lg py-space-sm font-semibold">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (item of items(); track item.id) {
+              <tr class="border-t border-outline-variant/30 align-top hover:bg-surface-container-low/50" data-testid="row">
+                <td class="px-space-lg py-space-sm font-mono-telemetry text-mono-telemetry font-bold text-primary">INT-{{ item.id }}</td>
+                <td class="px-space-lg py-space-sm">
+                  <a [routerLink]="['/incidents', item.incidentId]" data-testid="incident-link"
+                    class="font-mono-telemetry text-mono-telemetry font-bold text-primary underline-offset-2 hover:underline">INC-{{ item.incidentId }}</a>
+                </td>
+                <td class="px-space-lg py-space-sm font-body-sm text-body-sm text-on-surface-variant">
+                  <strong class="text-on-surface" data-testid="team">{{ item.team ?? 'Non affectée' }}</strong>
+                  @if (item.assignedTo) {
+                    <span class="block" data-testid="technician">{{ item.assignedTo }}</span>
+                  }
+                </td>
+                <td class="px-space-lg py-space-sm">
+                  <span class="rounded-full px-space-xs py-space-2xs font-label-sm text-label-sm font-bold uppercase {{ statusClass(item.status) }}" data-testid="status">{{ labels[item.status] }}</span>
+                </td>
+                <td class="whitespace-nowrap px-space-lg py-space-sm font-mono-telemetry text-mono-telemetry text-on-surface-variant">{{ formatDateTime(item.createdAt) }}</td>
+                <td class="px-space-lg py-space-sm">
+                  <div class="flex flex-col gap-space-xs">
+                    @if (canManage() && item.status !== 'DONE') {
+                      <div class="flex flex-wrap items-center gap-space-xs">
+                        <input #team type="text" placeholder="Équipe" aria-label="Équipe" [value]="item.team ?? ''"
+                          class="w-28 rounded-lg bg-surface-container-low px-space-sm py-space-xs font-body-sm text-body-sm focus:outline-none focus:ring-1 focus:ring-primary" />
+                        <input #tech type="text" placeholder="Technicien" aria-label="Technicien" [value]="item.assignedTo ?? ''"
+                          class="w-28 rounded-lg bg-surface-container-low px-space-sm py-space-xs font-body-sm text-body-sm focus:outline-none focus:ring-1 focus:ring-primary" />
+                        <button type="button" data-testid="assign" [disabled]="busy()" (click)="assign(item, team.value, tech.value)"
+                          class="rounded-lg bg-surface-container-high px-space-sm py-space-xs font-label-md text-label-md font-semibold text-on-surface transition-colors hover:bg-surface-container-highest disabled:opacity-50">Affecter</button>
+                      </div>
+                    }
+                    @if (canAdvance(item)) {
+                      <div>
+                        <button type="button" data-testid="advance" [disabled]="busy()" (click)="advance(item)"
+                          class="rounded-lg bg-primary px-space-md py-space-xs font-label-md text-label-md font-semibold text-on-primary shadow-sm transition-all hover:brightness-110 disabled:opacity-50">
+                          {{ next(item) === 'DONE' ? 'Terminer' : 'Démarrer' }}
+                        </button>
+                      </div>
+                    }
+                  </div>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+        <app-pagination [page]="page()" [size]="size()" [total]="total()" (pageChange)="changePage($event)" (sizeChange)="changeSize($event)" />
+      }
+    </section>
+  </div>
+</app-shell>

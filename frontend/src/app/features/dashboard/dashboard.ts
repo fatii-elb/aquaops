@@ -18,6 +18,7 @@ export class Dashboard implements OnDestroy {
 
   // Rapports & Analyses : superviseurs et administrateurs (FE-10, FE-13).
   canSeeReports = this.auth.hasAnyRole(['superviseur', 'administrateur']);
+  canSeeInterventions = this.auth.hasAnyRole(['technicien', 'superviseur', 'administrateur']);
 
   // Nom de l'utilisateur connecté (lu dans le jeton Keycloak).
   userName = this.auth.username || 'GouloJK';

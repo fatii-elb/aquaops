@@ -20,6 +20,7 @@ import { ApiReportsDataSource } from './features/reports/api-reports-data-source
 import { MockReportsDataSource } from './features/reports/mock-reports-data-source';
 import { REPORTS_DATA_SOURCE_CONFIG, ReportsDataSource } from './features/reports/reports-data-source';
 import { Reports } from './features/reports/reports';
+import { InterventionsPage } from './features/interventions/interventions-page';
 import { Observability } from './features/observability/observability';
 import { MockServiceStatusDataSource } from './features/observability/mock-service-status-data-source';
 import { ServiceStatusDataSource } from './features/observability/service-status-data-source';
@@ -63,6 +64,12 @@ export const routes: Routes = [
     component: Reports,
     canActivate: [roleGuard('superviseur', 'administrateur')],
     providers: [{ provide: ReportsDataSource, useClass: REPORTS_DATA_SOURCE_CONFIG.mode === 'api' ? ApiReportsDataSource : MockReportsDataSource }],
+  },
+  {
+    // Interventions : technicien (les siennes), superviseur et administrateur (toutes). Autres rôles : /forbidden.
+    path: 'interventions',
+    component: InterventionsPage,
+    canActivate: [roleGuard('technicien', 'superviseur', 'administrateur')],
   },
   { path: 'forbidden', component: Forbidden },
   { path: '', pathMatch: 'full', redirectTo: 'login' },
