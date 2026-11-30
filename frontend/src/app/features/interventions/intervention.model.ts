@@ -31,3 +31,26 @@ export function nextStatus(status: InterventionStatus): InterventionStatus | nul
       return null;
   }
 }
+
+/** Filtres de la page Interventions. La page est comptée à partir de 0. Les dates sont des instants ISO 8601. */
+export interface InterventionQuery {
+  id?: number;
+  status?: InterventionStatus;
+  team?: string;
+  assignedTo?: string;
+  incidentId?: number;
+  q?: string;
+  from?: string;
+  to?: string;
+  page: number;
+  size: number;
+}
+
+/** Réponse de GET /api/assets/interventions/search. */
+export interface InterventionPage {
+  content: Intervention[];
+  page: number;
+  size: number;
+  totalElements: number;
+  totalPages: number;
+}

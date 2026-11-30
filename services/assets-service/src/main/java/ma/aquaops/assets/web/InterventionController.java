@@ -1,14 +1,19 @@
 package ma.aquaops.assets.web;
 
+import jakarta.persistence.criteria.Predicate;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import ma.aquaops.assets.audit.AuditService;
 import ma.aquaops.assets.model.Intervention;
 import ma.aquaops.assets.model.InterventionStatus;
 import ma.aquaops.assets.repository.InterventionRepository;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.GrantedAuthority;
@@ -36,6 +41,97 @@ public class InterventionController {
     @GetMapping
     public List<Intervention> all(@RequestParam(name = "incidentId", required = false) Long incidentId) {
         return incidentId == null ? repo.findAll() : repo.findByIncidentId(incidentId);
+    }
+
+    /** Une page de resultats de la recherche d'interventions. */
+    public record InterventionPage(List<Intervention> content, int page, int size,
+                                   long totalElements, int totalPages) {}
+
+    /**
+     * Page « Interventions » : liste paginee, filtrable et triee (plus recentes d'abord).
+     * Visibilite : superviseur et administrateur voient tout ; un technicien ne voit que ses
+     * propres interventions (le filtre assignedTo est impose par le serveur) ; tout autre
+     * utilisateur recoit 403. La liste par incident (GET ?incidentId=) reste inchangee.
+     */
+    @GetMapping("/search")
+    public InterventionPage search(
+            @RequestParam(name = "id", required = false) Long id,
+            @RequestParam(name = "status", required = false) InterventionStatus status,
+            @RequestParam(name = "team", required = false) String team,
+            @RequestParam(name = "assignedTo", required = false) String assignedTo,
+            @RequestParam(name = "incidentId", required = false) Long incidentId,
+            @RequestParam(name = "q", required = false) String q,
+            @RequestParam(name = "from", required = false) Instant from,
+            @RequestParam(name = "to", required = false) Instant to,
+            @RequestParam(name = "page", defaultValue = "0") int page,
+            @RequestParam(name = "size", defaultValue = "20") int size,
+            Authentication auth) {
+        String forcedTechnician = null;
+        if (!hasAnyRole(auth, "ROLE_superviseur", "ROLE_administrateur")) {
+            if (!hasAnyRole(auth, "ROLE_technicien"))
+                throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                    "Acces reserve aux techniciens, superviseurs et administrateurs");
+            forcedTechnician = username(auth);
+            if (forcedTechnician == null)
+                throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Technicien non identifie");
+        }
+        if (from != null && to != null && from.isAfter(to))
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La date de debut doit preceder la date de fin");
+
+        // Copie finale : forcedTechnician est reaffecte plus haut et ne peut pas etre capture par la lambda.
+        final String forced = forcedTechnician;
+        String technicianFilter = forced != null ? forced : blankToNull(assignedTo);
+        String teamFilter = blankToNull(team);
+        String text = blankToNull(q);
+        int safePage = Math.max(0, page);
+        int safeSize = Math.min(100, Math.max(1, size));
+
+        Specification<Intervention> spec = (root, query, cb) -> {
+            List<Predicate> p = new ArrayList<>();
+            if (id != null) p.add(cb.equal(root.get("id"), id));
+            if (status != null) p.add(cb.equal(root.get("status"), status));
+            if (incidentId != null) p.add(cb.equal(root.get("incidentId"), incidentId));
+            if (teamFilter != null)
+                p.add(cb.like(cb.lower(root.get("team")), "%" + teamFilter.toLowerCase() + "%"));
+            if (technicianFilter != null) {
+                // Un technicien : egalite exacte (jamais de recherche partielle sur ses droits).
+                if (forced != null) p.add(cb.equal(root.get("assignedTo"), technicianFilter));
+                else p.add(cb.like(cb.lower(root.get("assignedTo")), "%" + technicianFilter.toLowerCase() + "%"));
+            }
+            if (from != null) p.add(cb.greaterThanOrEqualTo(root.get("createdAt"), from));
+            if (to != null) p.add(cb.lessThanOrEqualTo(root.get("createdAt"), to));
+            if (text != null) {
+                String like = "%" + text.toLowerCase() + "%";
+                List<Predicate> any = new ArrayList<>();
+                any.add(cb.like(cb.lower(root.get("team")), like));
+                any.add(cb.like(cb.lower(root.get("assignedTo")), like));
+                if (text.chars().allMatch(Character::isDigit) && text.length() <= 18) {
+                    long n = Long.parseLong(text);
+                    any.add(cb.equal(root.get("incidentId"), n));
+                    any.add(cb.equal(root.get("id"), n));
+                }
+                p.add(cb.or(any.toArray(new Predicate[0])));
+            }
+            return cb.and(p.toArray(new Predicate[0]));
+        };
+        var result = repo.findAll(spec, PageRequest.of(safePage, safeSize,
+            Sort.by(Sort.Direction.DESC, "createdAt").and(Sort.by(Sort.Direction.DESC, "id"))));
+        return new InterventionPage(result.getContent(), result.getNumber(), result.getSize(),
+            result.getTotalElements(), result.getTotalPages());
+    }
+
+    private static String blankToNull(String s) {
+        return s == null || s.isBlank() ? null : s.trim();
+    }
+
+    private static boolean hasAnyRole(Authentication auth, String... roles) {
+        if (auth == null) return false;
+        List<String> wanted = List.of(roles);
+        return auth.getAuthorities().stream().map(GrantedAuthority::getAuthority).anyMatch(wanted::contains);
+    }
+
+    private static String username(Authentication auth) {
+        return auth instanceof JwtAuthenticationToken t ? t.getToken().getClaimAsString("preferred_username") : null;
     }
 
     @GetMapping("/{id}")

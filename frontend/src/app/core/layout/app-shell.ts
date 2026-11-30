@@ -40,7 +40,7 @@ export class AppShell {
     { key: 'telemetry', icon: 'sensors', label: 'Télémétrie & Capteurs', link: '/telemetry' },
     { key: 'alerts', icon: 'warning', label: 'Alertes & Anomalies', link: '/alerts' },
     { key: 'incidents', icon: 'emergency', label: 'Incidents', link: '/incidents' },
-    { key: 'interventions', icon: 'engineering', label: 'Interventions' },
+    { key: 'interventions', icon: 'engineering', label: 'Interventions', link: '/interventions', roles: ['technicien', 'superviseur', 'administrateur'] },
     { key: 'reports', icon: 'analytics', label: 'Rapports & Analyses', link: '/reports' },
     { key: 'notifications', icon: 'notifications', label: 'Notifications' },
     { key: 'observability', icon: 'monitor_heart', label: 'Observabilité', link: '/observability', roles: ['superviseur', 'administrateur'] },
