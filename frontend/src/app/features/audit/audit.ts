@@ -1,9 +1,11 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
+import { AuthService } from '../../core/auth.service';
 import { AppShell } from '../../core/layout/app-shell';
 import { AuditDataSource } from './audit-data-source';
 import { AUDIT_DATA_SOURCE_CONFIG } from './audit-data-source.config';
-import { actionLabel, entityLabel, errorMessage, periodToIso } from './audit-format';
+import { EntityLink, actionLabel, entityLabel, entityLink, errorMessage, periodToIso } from './audit-format';
 import { AuditEntry, AuditQuery } from './audit.model';
 
 /**
@@ -12,12 +14,13 @@ import { AuditEntry, AuditQuery } from './audit.model';
  */
 @Component({
   selector: 'app-audit',
-  imports: [FormsModule, AppShell],
+  imports: [FormsModule, RouterLink, AppShell],
   templateUrl: './audit.html',
   host: { class: 'block' },
 })
 export class Audit implements OnInit {
   private source = inject(AuditDataSource);
+  private auth = inject(AuthService);
 
   readonly pageSize = AUDIT_DATA_SOURCE_CONFIG.pageSize;
 
@@ -59,6 +62,16 @@ export class Audit implements OnInit {
     this.from = '';
     this.to = '';
     this.load(0);
+  }
+
+  /** Bouton « Réessayer » après une erreur de chargement. */
+  retry(): void {
+    this.load(this.page());
+  }
+
+  /** Lien vers l'objet concerné (incident, intervention, règle, actif) quand le rôle peut l'ouvrir. */
+  link(entry: AuditEntry): EntityLink | null {
+    return entityLink(entry.entityType, entry.entityId, (roles) => this.auth.hasAnyRole(roles));
   }
 
   previous(): void {
