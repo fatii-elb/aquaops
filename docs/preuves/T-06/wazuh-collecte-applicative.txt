@@ -1,0 +1,20 @@
+# T-06 - Preuve de collecte des logs applicatifs (Gateway)
+# Date : 2026-11-30
+
+## Objectif
+Prouver que Wazuh collecte les logs de l'application (Gateway) et déclenche les règles locales.
+
+## Test
+1. Écriture de 10 requêtes 403 dans `/var/log/aquaops/gateway.log` (format JSON).
+2. Attente de 5 secondes.
+3. Vérification des alertes dans `/var/ossec/logs/alerts/alerts.json`.
+
+## Résultat
+Wazuh a détecté les 10 requêtes et déclenché la règle `100201` (AquaOps : Accès refusé sur la Gateway).
+On voit dans les logs :
+- `"rule":{"level":4,"description":"AquaOps : Accès refusé sur la Gateway","id":"100201","firedtimes":10}`
+- `"decoder":{"name":"json"}`
+- `"location":"/var/log/aquaops/gateway.log"`
+
+## Conclusion
+La collecte des logs applicatifs fonctionne de bout en bout (écriture → lecture par l'agent → décodage → règle → alerte).
