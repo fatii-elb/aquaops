@@ -48,6 +48,19 @@ detection:
     defaults:
       tank-min-level: ${TANK_MIN_LEVEL:2.0}
 
+  # Gestion des regles de detection (T-05). Bornes de surete : valeurs physiquement plausibles, a valider par le PO.
+  rules:
+    max-duration-seconds: ${RULES_MAX_DURATION_SECONDS:86400}
+    seed:
+      enabled: ${RULES_SEED_ENABLED:true}
+    audit:
+      enabled: ${RULES_AUDIT_ENABLED:true}
+      topic: ${RULES_AUDIT_TOPIC:rule-events}
+    bounds:
+      pressure: {min: 0, max: 16, min-duration-seconds: 1}
+      flow: {min: 0, max: 1000, min-duration-seconds: 1}
+      level: {min: 0, max: 50, min-duration-seconds: 1}
+
   silence:
     threshold-seconds: ${SILENCE_THRESHOLD_SECONDS:10}
     check-interval-ms: ${SILENCE_CHECK_INTERVAL_MS:1000}
