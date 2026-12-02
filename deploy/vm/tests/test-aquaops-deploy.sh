@@ -75,6 +75,7 @@ write_env() {   # fake test.env, mode 600; extra lines as arguments
         echo "DB_PASSWORD=not-a-secret"
         echo "KAFKA_BOOTSTRAP_SERVERS=kafka:9092"
         echo "KEYCLOAK_ISSUER_URI=http://keycloak:8180/realms/aquaops"
+        echo "SIMULATOR_API_KEY=sim-test-key-not-a-secret"
         echo "KEYCLOAK_ADMIN=admin"
         echo "KEYCLOAK_ADMIN_PASSWORD=not-a-secret"
         echo "KEYCLOAK_AUDIT_CLIENT_SECRET=not-a-secret"
@@ -439,8 +440,13 @@ grep -q 'CALL curl .*actuator/health' "$LOG" && ok "  gateway smoke test run" ||
 grep -qF -- "$TOKEN" "$ALL_OUT" && ko "  token in output" || ok "  token not in output"
 grep -q 'mock-resolved-password' "$ALL_OUT" && ko "  resolved Compose config printed" || ok "  resolved Compose config (passwords) never printed"
 grep -q 'token_in_env=yes' "$LOG" && ko "  a docker call still had the token in its environment" || ok "  no docker call has the token in its environment"
+grep -q 'sim-test-key-not-a-secret' "$ALL_OUT" && ko "  SIMULATOR_API_KEY value in output" || ok "  SIMULATOR_API_KEY value never printed"
+grep -qE 'env file .*: [0-9]+ keys, modified [0-9T:-]+Z, required keys set' "$ALL_OUT" && ok "  env file facts logged (no value)" || ko "  env file facts not logged"
 write_env "KEYCLOAK_AUDIT_CLIENT_SECRET=change-me"
 run "$GOOD_STDIN" "$C1" 1; expect_rc 2 "real deploy-test.sh refuses a placeholder secret -> 2"
+write_env "SIMULATOR_API_KEY="
+run "$GOOD_STDIN" "$C1" 1; expect_rc 2 "real deploy-test.sh refuses an empty SIMULATOR_API_KEY -> 2"
+expect_out "placeholder value for: SIMULATOR_API_KEY" "  the missing key is named, its value never"
 write_env
 
 # =============================================================================
