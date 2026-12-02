@@ -637,9 +637,13 @@ jobs:
       && github.event_name == 'push'
       && github.ref == 'refs/heads/main'
       && github.repository == 'fatii-elb/aquaops'
-    # Dedicated self-hosted runner of the test VM. Only this label is required,
-    # so the runner may be registered with or without the default labels.
-    runs-on: [aquaops-test]
+    # Dedicated self-hosted runner of the test VM: aquaops-e5-test-02 on the
+    # AquaOps-Test VM (account aquaops-runner, same wrapper and sudoers rule).
+    # Not the former runner aquaops-vm-test (label aquaops-test): it reported
+    # SessionConflictException, and its two automatic runs (29-30/11/2026)
+    # never updated the release folder of this VM. Only this label is
+    # required: the runner may have the default labels or not.
+    runs-on: [aquaops-e5-test]
     # Approval and branch rules, as far as the repository plan allows them.
     environment: test
     timeout-minutes: 20
