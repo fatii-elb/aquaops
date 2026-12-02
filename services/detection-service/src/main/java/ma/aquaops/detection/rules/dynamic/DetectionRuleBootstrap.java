@@ -85,6 +85,9 @@ public class DetectionRuleBootstrap implements ApplicationRunner {
         entity.anomalyType = type;
         entity.conditionOperator = "AND";
         entity.persistenceSeconds = Math.toIntExact(persistenceSeconds);
+        entity.cooldownSeconds = 0;
+        entity.hysteresisPercent = 0;
+        entity.minSensors = 1;
         entity.maxConditionSkewSeconds = 30;
         entity.severity = severity;
         entity.enabled = true;
