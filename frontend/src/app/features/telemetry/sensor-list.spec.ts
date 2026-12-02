@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { signal } from '@angular/core';
-import { Observable, of, throwError } from 'rxjs';
+import { EMPTY, Observable, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 import { AuthService } from '../../core/auth.service';
 import { NotificationStream } from '../../core/notification-stream';
@@ -67,6 +67,8 @@ describe('SensorList', () => {
           provide: NotificationStream,
           useValue: {
             connected: signal(false),
+            received$: EMPTY,
+            retryInMs: signal(null),
             items: signal([]),
             toasts: signal([]),
             tick: signal(0),

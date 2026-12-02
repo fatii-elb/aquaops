@@ -27,6 +27,13 @@ import { ServiceStatusDataSource } from './features/observability/service-status
 export const routes: Routes = [
   { path: 'login', component: Login },
   { path: 'dashboard', component: Dashboard, canActivate: [authGuard] },
+  {
+    path: 'notifications',
+    loadComponent: () =>
+      import('./features/notifications-center/notifications-page')
+        .then((m) => m.NotificationsPage),
+    canActivate: [authGuard],
+  },
   { path: 'incidents', component: IncidentCenter, canActivate: [authGuard] },
   { path: 'assets', component: AssetsPage, canActivate: [roleGuard('administrateur')] },
   { path: 'alerts', component: AnomaliesPage, canActivate: [authGuard] },
