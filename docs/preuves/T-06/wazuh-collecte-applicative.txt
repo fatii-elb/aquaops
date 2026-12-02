@@ -1,0 +1,5 @@
+
+## Validation sur le realm aquaops (2026-12-02)
+- 5 échecs de connexion réels sur le realm aquaops (Keycloak de la stack aquaops-test) -> règle 100103 (brute force) déclenchée, compte 1 -> 2.
+- Preuves : alerte-bruteforce-keycloak-aquaops.json, keycloak-logs-realm-aquaops.txt.
+- Limite : le flux docker logs reste une solution de test (scripts/keycloak-log-follow.sh).

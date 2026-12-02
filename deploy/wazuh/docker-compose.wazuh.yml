@@ -32,6 +32,7 @@ services:
       - wazuh_api_configuration:/var/ossec/api/configuration
       - wazuh_etc:/var/ossec/etc
       - ./rules/local_rules.xml:/var/ossec/etc/rules/local_rules.xml:ro
+      - ./decoders/local_decoder.xml:/var/ossec/etc/decoders/local_decoder.xml:ro
       - wazuh_logs:/var/ossec/logs
       - /var/log/aquaops:/var/log/aquaops:ro
       - wazuh_queue:/var/ossec/queue
