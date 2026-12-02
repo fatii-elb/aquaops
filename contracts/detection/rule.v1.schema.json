@@ -1,0 +1,186 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "detection-rule.v1",
+  "title": "DetectionRule",
+  "description": "Brouillon du contrat de regle declarative pour le moteur de detection AquaOps.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "ruleId",
+    "version",
+    "name",
+    "anomalyType",
+    "scope",
+    "conditionOperator",
+    "conditions",
+    "persistenceSeconds",
+    "maxConditionSkewSeconds",
+    "severity",
+    "enabled"
+  ],
+  "properties": {
+    "ruleId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "version": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 120
+    },
+    "anomalyType": {
+      "type": "string",
+      "pattern": "^[A-Z][A-Z0-9_]*$"
+    },
+    "scope": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind"],
+          "properties": {
+            "kind": {
+              "const": "DEFAULT"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "zoneId"],
+          "properties": {
+            "kind": {
+              "const": "ZONE"
+            },
+            "zoneId": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        }
+      ]
+    },
+    "conditionOperator": {
+      "enum": ["AND", "OR"]
+    },
+    "conditions": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["metric", "operator"],
+        "properties": {
+          "metric": {
+            "enum": ["PRESSURE", "FLOW", "LEVEL", "PUMP_STATE"]
+          },
+          "operator": {
+            "enum": ["LT", "LTE", "GT", "GTE", "EQ"]
+          },
+          "value": {
+            "type": "number"
+          },
+          "state": {
+            "enum": ["NORMAL", "FAULT"]
+          },
+          "aggregation": {
+            "enum": ["LAST", "AVG", "MIN", "MAX"],
+            "default": "LAST"
+          },
+          "windowSeconds": {
+            "type": "integer",
+            "minimum": 1,
+            "default": 1
+          },
+          "minimumSamples": {
+            "type": "integer",
+            "minimum": 1,
+            "default": 1
+          },
+          "persistenceSeconds": {
+            "type": "integer",
+            "minimum": 0,
+            "default": 0
+          },
+          "unit": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "oneOf": [
+          {
+            "properties": {
+              "metric": {
+                "const": "PUMP_STATE"
+              }
+            },
+            "required": ["state"]
+          },
+          {
+            "properties": {
+              "metric": {
+                "enum": ["PRESSURE", "FLOW", "LEVEL"]
+              }
+            },
+            "required": ["value"]
+          }
+        ]
+      }
+    },
+    "persistenceSeconds": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "maxConditionSkewSeconds": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "severity": {
+      "enum": ["LOW", "MEDIUM", "HIGH", "CRITICAL"]
+    },
+    "enabled": {
+      "type": "boolean"
+    }
+  },
+  "examples": [
+    {
+      "ruleId": "c0a80123-4567-489a-8abc-1234567890ab",
+      "version": 1,
+      "name": "Fuite probable",
+      "anomalyType": "LEAK_SUSPECTED",
+      "scope": {
+        "kind": "DEFAULT"
+      },
+      "conditionOperator": "AND",
+      "conditions": [
+        {
+          "metric": "PRESSURE",
+          "operator": "LT",
+          "value": 2.0,
+          "aggregation": "LAST",
+          "windowSeconds": 30,
+          "minimumSamples": 2,
+          "persistenceSeconds": 10,
+          "unit": "bar"
+        },
+        {
+          "metric": "FLOW",
+          "operator": "GT",
+          "value": 40.0,
+          "aggregation": "LAST",
+          "windowSeconds": 30,
+          "minimumSamples": 1,
+          "unit": "m3/h"
+        }
+      ],
+      "persistenceSeconds": 0,
+      "maxConditionSkewSeconds": 30,
+      "severity": "CRITICAL",
+      "enabled": true
+    }
+  ]
+}

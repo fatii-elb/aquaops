@@ -1,0 +1,17 @@
+scenario,expectedAnomaly,zoneId,second,type,value,state,unit
+normal_reference,false,3,0,PRESSURE,2.6,,bar
+normal_reference,false,3,0,FLOW,35,,m3/h
+normal_reference,false,3,10,PRESSURE,2.1,,bar
+normal_reference,false,3,10,FLOW,39,,m3/h
+normal_reference,false,3,20,PRESSURE,2.15,,bar
+normal_reference,false,3,20,FLOW,39.5,,m3/h
+leak_clear,true,3,0,PRESSURE,1.5,,bar
+leak_clear,true,3,0,FLOW,48,,m3/h
+leak_clear,true,3,10,PRESSURE,1.4,,bar
+leak_subtle,true,4,0,PRESSURE,1.9,,bar
+leak_subtle,true,4,0,FLOW,42,,m3/h
+leak_subtle,true,4,10,PRESSURE,1.8,,bar
+low_level_normal,false,5,0,LEVEL,2.4,,m
+low_level_alarm,true,5,0,LEVEL,1.6,,m
+pump_normal,false,6,0,PUMP_STATE,,NORMAL,
+pump_fault,true,6,0,PUMP_STATE,,FAULT,
