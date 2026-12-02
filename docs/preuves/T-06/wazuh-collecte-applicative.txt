@@ -3,3 +3,8 @@
 - 5 échecs de connexion réels sur le realm aquaops (Keycloak de la stack aquaops-test) -> règle 100103 (brute force) déclenchée, compte 1 -> 2.
 - Preuves : alerte-bruteforce-keycloak-aquaops.json, keycloak-logs-realm-aquaops.txt.
 - Limite : le flux docker logs reste une solution de test (scripts/keycloak-log-follow.sh).
+
+## Passerelle sur vrai trafic (2026-12-02)
+- Un nginx (deploy/wazuh/gw-proxy) devant la passerelle écrit un log d'accès JSON (/var/log/aquaops/nginx/gateway.log) car la passerelle n'écrit aucun log d'accès.
+- 12 vrais refus 401 -> règle 100210 (11 alertes) et rafale 100211 (1 alerte).
+- Limites : la rafale n'est pas regroupée par IP ; le trafic passe par notre nginx de test (port 8081), pas par le flux direct du frontend ; ModSecurity pas encore testé.
