@@ -31,6 +31,15 @@ public class DetectionRuleEntity {
     @Column(name = "persistence_seconds", nullable = false)
     public int persistenceSeconds;
 
+    @Column(name = "cooldown_seconds", nullable = false)
+    public int cooldownSeconds;
+
+    @Column(name = "hysteresis_percent", nullable = false)
+    public double hysteresisPercent;
+
+    @Column(name = "min_sensors", nullable = false)
+    public int minSensors = 1;
+
     @Column(name = "max_condition_skew_seconds", nullable = false)
     public int maxConditionSkewSeconds;
 

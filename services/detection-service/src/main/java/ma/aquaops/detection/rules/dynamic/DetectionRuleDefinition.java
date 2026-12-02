@@ -11,6 +11,9 @@ public record DetectionRuleDefinition(
         String conditionOperator,
         List<DetectionRuleCondition> conditions,
         int persistenceSeconds,
+        int cooldownSeconds,
+        double hysteresisPercent,
+        int minSensors,
         int maxConditionSkewSeconds,
         String severity,
         boolean enabled) {

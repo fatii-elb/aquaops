@@ -4,6 +4,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -71,28 +72,48 @@ public class DynamicDetectionRule implements Rule {
                     .orElseGet(() -> newState(definition, reading.zoneId()));
             RuleState state = readState(entity, definition);
             addReading(state, definition, reading);
-            boolean satisfied = matches(definition, reading.zoneId(), state);
-            if (satisfied) {
-                if (!state.active && state.candidateSince == null) {
-                    state.candidateSince = reading.measuredAt();
-                }
-                if (!state.active
-                        && state.candidateSince != null
-                        && Duration.between(state.candidateSince, reading.measuredAt())
-                        .compareTo(Duration.ofSeconds(definition.persistenceSeconds())) >= 0) {
-                    state.active = true;
+            boolean satisfied = matches(
+                    definition, reading.zoneId(), state, state.active);
+            if (state.active) {
+                if (!satisfied) {
+                    if (recoveryListener != null) {
+                        recoveryListener.onRecovered(
+                                reading.zoneId(), definition.anomalyType());
+                    }
+                    state.status = "RETOUR";
+                    state.active = false;
+                    state.candidateSince = null;
+                    if (definition.cooldownSeconds() > 0) {
+                        state.cooldownUntil = reading.measuredAt()
+                                .plusSeconds(definition.cooldownSeconds());
+                    }
+                } else {
                     state.status = "ACTIVE";
-                    anomalies.add(toAnomaly(definition, reading, state));
-                } else if (!state.active) {
-                    state.status = "EN_ATTENTE";
+                }
+            } else if (satisfied) {
+                if (state.cooldownUntil != null
+                        && reading.measuredAt().isBefore(state.cooldownUntil)) {
+                    state.status = "NORMAL";
+                    state.candidateSince = null;
+                } else {
+                    if (state.cooldownUntil != null) {
+                        state.cooldownUntil = null;
+                    }
+                    if (state.candidateSince == null) {
+                        state.candidateSince = reading.measuredAt();
+                    }
+                    if (Duration.between(state.candidateSince, reading.measuredAt())
+                            .compareTo(Duration.ofSeconds(
+                                    definition.persistenceSeconds())) >= 0) {
+                        state.active = true;
+                        state.status = "ACTIVE";
+                        anomalies.add(toAnomaly(definition, reading, state));
+                    } else {
+                        state.status = "EN_ATTENTE";
+                    }
                 }
             } else {
-                if (state.active && recoveryListener != null) {
-                    recoveryListener.onRecovered(
-                            reading.zoneId(), definition.anomalyType());
-                }
-                state.status = state.active ? "RETOUR" : "NORMAL";
-                state.active = false;
+                state.status = "NORMAL";
                 state.candidateSince = null;
             }
             entity.state = state.status;
@@ -148,6 +169,9 @@ public class DynamicDetectionRule implements Rule {
                 .mapToInt(DetectionRuleCondition::effectiveWindowSeconds)
                 .max()
                 .orElse(1);
+        if (reading.sensorId() == null) {
+            return;
+        }
         for (DetectionRuleCondition condition : definition.conditions()) {
             if (!condition.metric().equals(reading.type())
                     || (condition.unit() != null && reading.unit() != null
@@ -157,8 +181,10 @@ public class DynamicDetectionRule implements Rule {
             if (!validMeasurement(condition, reading)) {
                 continue;
             }
-            List<Sample> samples = state.samples.computeIfAbsent(
-                    condition.metric(), ignored -> new ArrayList<>());
+            Map<Integer, List<Sample>> bySensor = state.sensorSamples
+                    .computeIfAbsent(condition.metric(), ignored -> new HashMap<>());
+            List<Sample> samples = bySensor.computeIfAbsent(
+                    reading.sensorId(), ignored -> new ArrayList<>());
             if (samples.isEmpty()
                     || reading.measuredAt().isAfter(
                     samples.get(samples.size() - 1).measuredAt)) {
@@ -168,8 +194,13 @@ public class DynamicDetectionRule implements Rule {
         }
         Instant latest = reading.measuredAt();
         Instant cutoff = latest.minusSeconds(maxWindow);
-        state.samples.values().forEach(samples -> samples.removeIf(
-                sample -> sample.measuredAt.isBefore(cutoff)));
+        state.sensorSamples.values().forEach(bySensor -> {
+            bySensor.values().forEach(samples -> samples.removeIf(
+                    sample -> sample.measuredAt.isBefore(cutoff)));
+            bySensor.entrySet().removeIf(entry -> entry.getValue().isEmpty());
+        });
+        state.sensorSamples.entrySet().removeIf(
+                entry -> entry.getValue().isEmpty());
     }
 
     private static boolean validMeasurement(
@@ -185,10 +216,11 @@ public class DynamicDetectionRule implements Rule {
     private boolean matches(
             DetectionRuleDefinition definition,
             Integer zoneId,
-            RuleState state) {
+            RuleState state,
+            boolean recovering) {
         List<ConditionResult> results = definition.conditions().stream()
                 .map(condition -> evaluateCondition(
-                        definition, condition, zoneId, state))
+                        definition, condition, zoneId, state, recovering))
                 .toList();
         List<ConditionResult> matched = new ArrayList<>();
         for (int i = 0; i < results.size(); i++) {
@@ -229,49 +261,83 @@ public class DynamicDetectionRule implements Rule {
             DetectionRuleDefinition definition,
             DetectionRuleCondition condition,
             Integer zoneId,
-            RuleState state) {
-        List<Sample> samples = state.samples.getOrDefault(condition.metric(), List.of());
-        if (samples.isEmpty()) {
-            return ConditionResult.NOT_MATCHED;
-        }
-        Instant latest = samples.get(samples.size() - 1).measuredAt;
-        Instant cutoff = latest.minusSeconds(condition.effectiveWindowSeconds());
-        List<Sample> window = samples.stream()
-                .filter(sample -> !sample.measuredAt.isBefore(cutoff))
-                .toList();
-        if (window.size() < condition.effectiveMinimumSamples()) {
-            return ConditionResult.NOT_MATCHED;
-        }
-        if ("PUMP_STATE".equals(condition.metric())) {
-            Sample sample = window.get(window.size() - 1);
-            boolean matched = "EQ".equals(condition.operator())
-                    && condition.state().equals(sample.state);
-            Instant trueSince = sample.measuredAt;
-            if (matched) {
-                for (int i = window.size() - 2; i >= 0; i--) {
-                    if (!condition.state().equals(window.get(i).state)) {
-                        break;
+            RuleState state,
+            boolean recovering) {
+        Map<Integer, List<Sample>> bySensor = state.sensorSamples
+                .getOrDefault(condition.metric(), Map.of());
+        List<SensorConditionResult> matchedSensors = new ArrayList<>();
+
+        for (List<Sample> samples : bySensor.values()) {
+            if (samples.isEmpty()) {
+                continue;
+            }
+            Instant sensorLatest = samples.get(samples.size() - 1).measuredAt;
+            Instant cutoff = sensorLatest.minusSeconds(
+                    condition.effectiveWindowSeconds());
+            List<Sample> window = samples.stream()
+                    .filter(sample -> !sample.measuredAt.isBefore(cutoff))
+                    .toList();
+            if (window.size() < condition.effectiveMinimumSamples()) {
+                continue;
+            }
+
+            boolean matched;
+            Instant trueSince;
+            if ("PUMP_STATE".equals(condition.metric())) {
+                Sample sample = window.get(window.size() - 1);
+                matched = "EQ".equals(condition.operator())
+                        && condition.state().equals(sample.state);
+                trueSince = sample.measuredAt;
+                if (matched) {
+                    for (int i = window.size() - 2; i >= 0; i--) {
+                        if (!condition.state().equals(window.get(i).state)) {
+                            break;
+                        }
+                        trueSince = window.get(i).measuredAt;
                     }
-                    trueSince = window.get(i).measuredAt;
+                }
+            } else {
+                double value = aggregate(
+                        condition.effectiveAggregation(), window);
+                double threshold = effectiveThreshold(
+                        definition, condition, zoneId, recovering);
+                matched = compare(condition.operator(), value, threshold);
+                trueSince = window.get(0).measuredAt;
+                if (matched && "LAST".equals(condition.effectiveAggregation())) {
+                    trueSince = window.get(window.size() - 1).measuredAt;
+                    for (int i = window.size() - 2; i >= 0; i--) {
+                        if (!compare(condition.operator(),
+                                window.get(i).value, threshold)) {
+                            break;
+                        }
+                        trueSince = window.get(i).measuredAt;
+                    }
                 }
             }
-            return new ConditionResult(matched, sample.measuredAt, trueSince);
-        }
-        double value = aggregate(condition.effectiveAggregation(), window);
-        double threshold = effectiveThreshold(
-                definition, condition, zoneId);
-        boolean matched = compare(condition.operator(), value, threshold);
-        Instant trueSince = latest;
-        if (matched && "LAST".equals(condition.effectiveAggregation())) {
-            for (int i = window.size() - 2; i >= 0; i--) {
-                if (!compare(condition.operator(),
-                        window.get(i).value, threshold)) {
-                    break;
-                }
-                trueSince = window.get(i).measuredAt;
+            if (matched) {
+                matchedSensors.add(new SensorConditionResult(
+                        sensorLatest, trueSince));
             }
         }
-        return new ConditionResult(matched, latest, trueSince);
+
+        if (matchedSensors.size() < definition.minSensors()) {
+            return ConditionResult.NOT_MATCHED;
+        }
+
+        List<SensorConditionResult> quorum = matchedSensors.stream()
+                .sorted(Comparator.comparing(
+                        SensorConditionResult::measuredAt).reversed())
+                .limit(definition.minSensors())
+                .toList();
+        Instant latest = quorum.stream()
+                .map(SensorConditionResult::measuredAt)
+                .max(Instant::compareTo)
+                .orElseThrow();
+        Instant trueSince = quorum.stream()
+                .map(SensorConditionResult::trueSince)
+                .max(Instant::compareTo)
+                .orElseThrow();
+        return new ConditionResult(true, latest, trueSince);
     }
 
     private static boolean compare(String operator, double value, double threshold) {
@@ -288,19 +354,29 @@ public class DynamicDetectionRule implements Rule {
     private double effectiveThreshold(
             DetectionRuleDefinition definition,
             DetectionRuleCondition condition,
-            Integer zoneId) {
-        if (!thresholds.isCustom(zoneId)) {
-            return condition.value();
+            Integer zoneId,
+            boolean recovering) {
+        double threshold = condition.value();
+        if (thresholds.isCustom(zoneId)) {
+            threshold = switch (definition.anomalyType() + ":" + condition.metric()) {
+                case "LEAK_SUSPECTED:PRESSURE" ->
+                        thresholds.forZone(zoneId).leakMinPressure();
+                case "LEAK_SUSPECTED:FLOW" ->
+                        thresholds.forZone(zoneId).leakMaxFlow();
+                case "LOW_LEVEL:LEVEL" ->
+                        thresholds.forZone(zoneId).tankMinLevel();
+                default -> condition.value();
+            };
         }
-        return switch (definition.anomalyType() + ":" + condition.metric()) {
-            case "LEAK_SUSPECTED:PRESSURE" ->
-                    thresholds.forZone(zoneId).leakMinPressure();
-            case "LEAK_SUSPECTED:FLOW" ->
-                    thresholds.forZone(zoneId).leakMaxFlow();
-            case "LOW_LEVEL:LEVEL" ->
-                    thresholds.forZone(zoneId).tankMinLevel();
-            default -> condition.value();
-        };
+        if (recovering && definition.hysteresisPercent() > 0) {
+            double delta = definition.hysteresisPercent() / 100.0;
+            return switch (condition.operator()) {
+                case "LT", "LTE" -> threshold * (1 + delta);
+                case "GT", "GTE" -> threshold * (1 - delta);
+                default -> threshold;
+            };
+        }
+        return threshold;
     }
 
     private static double aggregate(String aggregation, List<Sample> samples) {
@@ -326,12 +402,13 @@ public class DynamicDetectionRule implements Rule {
             SensorReading reading,
             RuleState state) {
         Map<String, Object> evidence = new HashMap<>();
-        state.samples.forEach((metric, samples) -> {
-            if (!samples.isEmpty()) {
-                Sample latest = samples.get(samples.size() - 1);
-                evidence.put(metric, latest.value == null
-                        ? latest.state : latest.value);
-            }
+        state.sensorSamples.forEach((metric, bySensor) -> {
+            bySensor.values().stream()
+                    .flatMap(List::stream)
+                    .max(Comparator.comparing(sample -> sample.measuredAt))
+                    .ifPresent(latest -> evidence.put(
+                            metric, latest.value == null
+                                    ? latest.state : latest.value));
         });
         return new Anomaly(
                 "1",
@@ -353,7 +430,10 @@ public class DynamicDetectionRule implements Rule {
         public boolean active;
         public Instant candidateSince;
         public Map<String, List<Sample>> samples = new HashMap<>();
+        public Map<String, Map<Integer, List<Sample>>> sensorSamples =
+                new HashMap<>();
         public Map<String, Instant> conditionSince = new HashMap<>();
+        public Instant cooldownUntil;
 
         public RuleState() {}
 
@@ -383,4 +463,8 @@ public class DynamicDetectionRule implements Rule {
         private static final ConditionResult NOT_MATCHED =
                 new ConditionResult(false, Instant.EPOCH, Instant.EPOCH);
     }
+
+    private record SensorConditionResult(
+            Instant measuredAt,
+            Instant trueSince) {}
 }

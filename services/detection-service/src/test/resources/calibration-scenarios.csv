@@ -15,3 +15,11 @@ low_level_normal,false,5,0,LEVEL,2.4,,m
 low_level_alarm,true,5,0,LEVEL,1.6,,m
 pump_normal,false,6,0,PUMP_STATE,,NORMAL,
 pump_fault,true,6,0,PUMP_STATE,,FAULT,
+load_peak,false,7,0,PRESSURE,3.0,,bar
+load_peak,false,7,0,FLOW,20.0,,m3/h
+load_peak,false,7,9,PRESSURE,3.0,,bar
+load_peak,false,7,9,FLOW,20.0,,m3/h
+load_peak,false,7,10,PRESSURE,3.0,,bar
+load_peak,false,7,10,FLOW,70.0,,m3/h
+load_peak,false,7,20,PRESSURE,3.0,,bar
+load_peak,false,7,20,FLOW,70.0,,m3/h

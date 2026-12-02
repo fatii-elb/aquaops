@@ -39,4 +39,5 @@ public record DetectionRuleCondition(
     public int effectivePersistenceSeconds() {
         return persistenceSeconds == null ? 0 : persistenceSeconds;
     }
+
 }

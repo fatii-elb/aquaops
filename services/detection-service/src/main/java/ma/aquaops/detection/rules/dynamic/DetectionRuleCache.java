@@ -82,6 +82,9 @@ public class DetectionRuleCache {
                         entity.conditionOperator,
                         List.of(conditions),
                         entity.persistenceSeconds,
+                        entity.cooldownSeconds,
+                        entity.hysteresisPercent,
+                        entity.minSensors,
                         entity.maxConditionSkewSeconds,
                         entity.severity,
                         entity.enabled));
@@ -103,6 +106,12 @@ public class DetectionRuleCache {
                 || entity.name == null || entity.name.isBlank()
                 || entity.anomalyType == null || entity.anomalyType.isBlank()
                 || entity.persistenceSeconds < 0
+                || entity.cooldownSeconds < 0
+                || !Double.isFinite(entity.hysteresisPercent)
+                || entity.hysteresisPercent < 0
+                || entity.hysteresisPercent > 50
+                || entity.minSensors < 1
+                || entity.minSensors > 100
                 || entity.maxConditionSkewSeconds < 0
                 || conditions == null || conditions.length == 0) {
             throw new IllegalStateException(

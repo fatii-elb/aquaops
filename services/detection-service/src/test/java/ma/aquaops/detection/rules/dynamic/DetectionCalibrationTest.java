@@ -20,6 +20,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.TreeMap;
 import ma.aquaops.detection.model.SensorReading;
 import ma.aquaops.detection.threshold.ThresholdCache;
 import org.junit.jupiter.api.Test;
@@ -37,7 +38,8 @@ class DetectionCalibrationTest {
             throws IOException {
         List<Scenario> scenarios = readScenarios().stream()
                 .filter(scenario -> scenario.name().startsWith("leak_")
-                        || scenario.name().equals("normal_reference"))
+                        || scenario.name().equals("normal_reference")
+                        || scenario.name().equals("load_peak"))
                 .toList();
         List<CalibrationResult> results = new ArrayList<>();
         for (double pressure : List.of(1.8, 2.0, 2.2)) {
@@ -95,6 +97,63 @@ class DetectionCalibrationTest {
             assertEquals(scenario.expectedAnomaly(), !anomalies.isEmpty(),
                     scenario.name());
         }
+    }
+
+    @Test
+    void writesPerZoneMetricsForAllLabeledRuleScenarios() throws IOException {
+        Map<Integer, ZoneMetrics> metricsByZone = new TreeMap<>();
+        for (Scenario scenario : readScenarios()) {
+            DynamicDetectionRule evaluator = evaluatorFor(scenario.name());
+            List<ma.aquaops.detection.model.Anomaly> anomalies =
+                    scenario.readings().stream()
+                            .flatMap(reading -> evaluator.evaluate(reading).stream())
+                            .toList();
+            int zoneId = scenario.readings().get(0).zoneId();
+            ZoneMetrics metrics = metricsByZone.computeIfAbsent(
+                    zoneId, ignored -> new ZoneMetrics());
+            metrics.scenarios++;
+            if (scenario.expectedAnomaly() && anomalies.isEmpty()) {
+                metrics.missedDetections++;
+            } else if (!scenario.expectedAnomaly() && !anomalies.isEmpty()) {
+                metrics.falsePositives += anomalies.size();
+            } else if (scenario.expectedAnomaly()) {
+                metrics.delaySeconds += anomalies.get(0).measuredAt()
+                        .getEpochSecond() - START.getEpochSecond();
+                metrics.detectedScenarios++;
+            }
+        }
+
+        List<String> rows = new ArrayList<>();
+        rows.add("zoneId,scenarios,falsePositives,missedDetections,averageDelaySeconds");
+        metricsByZone.forEach((zoneId, metrics) -> {
+            double averageDelay = metrics.detectedScenarios == 0
+                    ? 0 : metrics.delaySeconds / metrics.detectedScenarios;
+            rows.add(String.join(",",
+                    Integer.toString(zoneId),
+                    Integer.toString(metrics.scenarios),
+                    Integer.toString(metrics.falsePositives),
+                    Integer.toString(metrics.missedDetections),
+                    Double.toString(averageDelay)));
+            assertEquals(0, metrics.falsePositives, "zone " + zoneId);
+            assertEquals(0, metrics.missedDetections, "zone " + zoneId);
+            assertTrue(averageDelay <= 10, "zone " + zoneId);
+        });
+
+        Path report = Path.of("target", "calibration-report-by-zone.csv");
+        Files.createDirectories(report.getParent());
+        Files.write(report, rows);
+    }
+
+    private static DynamicDetectionRule evaluatorFor(String scenario) {
+        if (scenario.startsWith("low_level_")) {
+            return evaluator(simpleRule(
+                    "LOW_LEVEL", "LEVEL", "LT", 2.0, null, "m"));
+        }
+        if (scenario.startsWith("pump_")) {
+            return evaluator(simpleRule(
+                    "PUMP_FAULT", "PUMP_STATE", "EQ", null, "FAULT", null));
+        }
+        return evaluator(2.0, 40.0, 0);
     }
 
     private static CalibrationResult runCandidate(
@@ -257,4 +316,12 @@ class DetectionCalibrationTest {
             int falsePositives,
             int missedDetections,
             double averageDelaySeconds) {}
+
+    private static final class ZoneMetrics {
+        private int scenarios;
+        private int falsePositives;
+        private int missedDetections;
+        private int detectedScenarios;
+        private double delaySeconds;
+    }
 }
