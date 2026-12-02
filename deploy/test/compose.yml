@@ -99,6 +99,8 @@ services:
       KAFKA_BOOTSTRAP_SERVERS: ${KAFKA_BOOTSTRAP_SERVERS:?KAFKA_BOOTSTRAP_SERVERS is required}
       # application.properties logs every SQL statement: too verbose here.
       SPRING_JPA_SHOW_SQL: "false"
+      # No SMTP relay is provisioned in this test stack.
+      MANAGEMENT_HEALTH_MAIL_ENABLED: "false"
 
   simulator:
     <<: *java-service
