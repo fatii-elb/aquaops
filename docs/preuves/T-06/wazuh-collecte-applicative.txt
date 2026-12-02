@@ -27,3 +27,9 @@ La collecte des logs applicatifs fonctionne de bout en bout (écriture → lectu
 - Un nginx (deploy/wazuh/gw-proxy) devant la passerelle écrit un log d'accès JSON (/var/log/aquaops/nginx/gateway.log) car la passerelle n'écrit aucun log d'accès.
 - 12 vrais refus 401 -> règle 100210 (11 alertes) et rafale 100211 (1 alerte).
 - Limites : la rafale n'est pas regroupée par IP ; le trafic passe par notre nginx de test (port 8081), pas par le flux direct du frontend ; ModSecurity pas encore testé.
+
+## ModSecurity (WAF) sur vrai trafic (2026-12-02)
+- Un conteneur OWASP ModSecurity CRS (deploy/wazuh/modsec-proxy) devant la passerelle.
+- Une attaque par injection SQL (`?id=1 OR 1=1`) a été bloquée (403) et loguée en JSON.
+- Wazuh a détecté l'alerte via la règle 100220 (niveau 8, MITRE T1190).
+- Preuve : alerte-modsecurity-waf.json.

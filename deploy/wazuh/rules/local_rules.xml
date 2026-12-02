@@ -48,3 +48,13 @@
     <mitre><id>T1190</id></mitre>
   </rule>
 </group>
+
+<group name="aquaops,modsecurity,">
+  <rule id="100220" level="8">
+    <decoded_as>json</decoded_as>
+    <field name="service">^modsecurity$</field>
+    <match>ModSecurity: Access denied</match>
+    <description>AquaOps : WAF ModSecurity a bloqué une attaque (CRS)</description>
+    <mitre><id>T1190</id></mitre>
+  </rule>
+</group>
