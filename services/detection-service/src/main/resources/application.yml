@@ -48,6 +48,9 @@ detection:
     defaults:
       tank-min-level: ${TANK_MIN_LEVEL:2.0}
 
+  rules:
+    refresh-ms: ${DETECTION_RULES_REFRESH_MS:10000}
+
   silence:
     threshold-seconds: ${SILENCE_THRESHOLD_SECONDS:10}
     check-interval-ms: ${SILENCE_CHECK_INTERVAL_MS:1000}

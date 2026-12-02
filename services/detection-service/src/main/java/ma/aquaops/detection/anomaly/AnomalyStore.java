@@ -4,8 +4,10 @@ import java.time.Clock;
 import java.time.Instant;
 import ma.aquaops.detection.engine.AnomalyRecoveryListener;
 import ma.aquaops.detection.model.Anomaly;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Enregistre les anomalies publiees et les marque resolues au retour a la normale (BE-1).
@@ -20,10 +22,20 @@ public class AnomalyStore implements AnomalyRecoveryListener {
 
     private final StoredAnomalyRepository repository;
     private final Clock clock;
+    private final JsonMapper jsonMapper;
 
-    public AnomalyStore(StoredAnomalyRepository repository, Clock clock) {
+    @Autowired
+    public AnomalyStore(
+            StoredAnomalyRepository repository,
+            Clock clock,
+            JsonMapper jsonMapper) {
         this.repository = repository;
         this.clock = clock;
+        this.jsonMapper = jsonMapper;
+    }
+
+    public AnomalyStore(StoredAnomalyRepository repository, Clock clock) {
+        this(repository, clock, JsonMapper.builder().build());
     }
 
     /**
@@ -56,6 +68,10 @@ public class AnomalyStore implements AnomalyRecoveryListener {
         stored.type = event.type();
         stored.zoneId = event.zoneId();
         stored.sensorId = event.sensorId();
+        stored.ruleId = event.ruleId();
+        stored.ruleVersion = event.ruleVersion();
+        stored.severity = event.severity();
+        stored.evidenceJson = jsonMapper.writeValueAsString(event.evidence());
         stored.status = AnomalyStatus.OPEN;
         stored.dedupKey = key;
         stored.measuredAt = event.measuredAt();

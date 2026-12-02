@@ -34,6 +34,18 @@ public class StoredAnomaly {
     @Column(name = "sensor_id")
     public Integer sensorId;
 
+    @Column(name = "rule_id", length = 36)
+    public String ruleId;
+
+    @Column(name = "rule_version")
+    public Integer ruleVersion;
+
+    @Column(name = "severity", length = 10)
+    public String severity;
+
+    @Column(name = "evidence_json", columnDefinition = "text")
+    public String evidenceJson;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false)
     public AnomalyStatus status;
