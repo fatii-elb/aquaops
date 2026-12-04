@@ -1,13 +1,5 @@
 <group name="aquaops,">
-  <!-- Détection des échecs de connexion Keycloak (brute force) -->
-  <rule id="100100" level="10" frequency="5" timeframe="60">
-    <if_matched_sid>100101</if_matched_sid>
-    <description>AquaOps : Brute force détecté sur Keycloak (5 échecs en 60s)</description>
-    <mitre>
-      <id>T1110</id>
-    </mitre>
-  </rule>
-
+  <!-- Règles de base puis règles de fréquence (ordre obligatoire) -->
   <rule id="100101" level="3">
     <decoded_as>json</decoded_as>
     <match>LOGIN_ERROR</match>
@@ -17,12 +9,11 @@
     </mitre>
   </rule>
 
-  <!-- Détection des requêtes suspectes sur la Gateway (403/429) -->
-  <rule id="100200" level="8" frequency="10" timeframe="60">
-    <if_matched_sid>100201</if_matched_sid>
-    <description>AquaOps : Rafale de requêtes refusées sur la Gateway (10 en 60s)</description>
+  <rule id="100100" level="10" frequency="5" timeframe="60">
+    <if_matched_sid>100101</if_matched_sid>
+    <description>AquaOps : Brute force détecté sur Keycloak (5 échecs en 60s)</description>
     <mitre>
-      <id>T1190</id>
+      <id>T1110</id>
     </mitre>
   </rule>
 
@@ -30,6 +21,29 @@
     <decoded_as>json</decoded_as>
     <match>403</match>
     <description>AquaOps : Accès refusé sur la Gateway</description>
+  </rule>
+
+  <rule id="100200" level="8" frequency="10" timeframe="60">
+    <if_matched_sid>100201</if_matched_sid>
+    <description>AquaOps : Rafale de requêtes refusées sur la Gateway (10 en 60s)</description>
+    <mitre>
+      <id>T1190</id>
+    </mitre>
+  </rule>
+</group>
+
+<group name="aquaops,keycloak,">
+  <rule id="100102" level="3">
+    <decoded_as>keycloak-events</decoded_as>
+    <id>LOGIN_ERROR</id>
+    <description>AquaOps : échec de connexion Keycloak (log réel)</description>
+    <mitre><id>T1110</id></mitre>
+  </rule>
+  <rule id="100103" level="10" frequency="5" timeframe="60">
+    <if_matched_sid>100102</if_matched_sid>
+    <same_source_ip />
+    <description>AquaOps : brute force Keycloak (5 échecs en 60 s, log réel)</description>
+    <mitre><id>T1110</id></mitre>
   </rule>
 </group>
 

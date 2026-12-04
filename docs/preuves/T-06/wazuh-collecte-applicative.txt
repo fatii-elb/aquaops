@@ -18,6 +18,7 @@ On voit dans les logs :
 
 ## Conclusion
 La collecte des logs applicatifs fonctionne de bout en bout (écriture → lecture par l'agent → décodage → règle → alerte).
+
 ## Validation sur le realm aquaops (2026-12-02)
 - 5 échecs de connexion réels sur le realm aquaops (Keycloak de la stack aquaops-test) -> règle 100103 (brute force) déclenchée, compte 1 -> 2.
 - Preuves : alerte-bruteforce-keycloak-aquaops.json, keycloak-logs-realm-aquaops.txt.
