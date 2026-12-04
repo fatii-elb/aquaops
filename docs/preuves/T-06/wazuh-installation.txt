@@ -2,8 +2,8 @@
 # Date : 2026-11-30
 
 ## Installation
-Wazuh v4.7.0 déployé via Docker Compose (`deploy/wazuh/docker-compose.wazuh.yml`).
-3 conteneurs : Manager, Indexer, Dashboard.
+Wazuh v4.7.0 (Manager, Indexer, Dashboard) déployé via Docker Compose (`deploy/wazuh/docker-compose.wazuh.yml`).
+Agent Wazuh installé sur la VM (version 4.7.0) et connecté au Manager.
 
 ## Sécurité
 - Les mots de passe sont dans `deploy/wazuh/.env` (ignoré par Git).
@@ -11,12 +11,13 @@ Wazuh v4.7.0 déployé via Docker Compose (`deploy/wazuh/docker-compose.wazuh.ym
 - Le `docker-compose.wazuh.yml` utilise les variables `${INDEXER_PASSWORD}`, etc.
 
 ## Résultats vérifiés
-- Indexer : statut "green" (voir `indexer-health.txt`).
-- Dashboard : répond HTTP 302 (interface accessible via tunnel SSH).
-- Manager : composants actifs (`analysisd`, `remoted`, `logcollector`, voir `manager-status.txt`).
+- Indexer : statut "green".
+- Dashboard : répond HTTP 302, interface accessible via tunnel SSH (1 agent actif).
+- Manager : composants actifs (`analysisd`, `remoted`, `logcollector`).
+- Agent : `AquaOps-Test` est `Active` (ID 001).
 - Règles locales : `deploy/wazuh/rules/local_rules.xml` (brute force Keycloak, rafale de 403 Gateway).
-- Test `wazuh-logtest` : la règle `100101` (échec de connexion Keycloak) se déclenche avec le JSON fourni (niveau 3, MITRE T1110).
+- Test de collecte : un échec de `sudo` a généré une alerte `PAM: User login failed` (règle 5503) dans `alerts.json`.
 
-## Limites
-- Les logs utilisés pour le test sont des échantillons synthétiques (les vrais services n'écrivent pas encore dans `/var/log/aquaops`).
+## Notes pour la suite
+- L'agent Wazuh est prêt à lire les logs dans `/var/log/aquaops/`. La redirection des logs de Keycloak et de la Gateway vers ce dossier est à finaliser par les responsables des services.
 - Identifiants par défaut à changer en production.

@@ -1,0 +1,35 @@
+# T-06 - Preuve de collecte des logs applicatifs (Gateway)
+# Date : 2026-11-30
+
+## Objectif
+Prouver que Wazuh collecte les logs de l'application (Gateway) et déclenche les règles locales.
+
+## Test
+1. Écriture de 10 requêtes 403 dans `/var/log/aquaops/gateway.log` (format JSON).
+2. Attente de 5 secondes.
+3. Vérification des alertes dans `/var/ossec/logs/alerts/alerts.json`.
+
+## Résultat
+Wazuh a détecté les 10 requêtes et déclenché la règle `100201` (AquaOps : Accès refusé sur la Gateway).
+On voit dans les logs :
+- `"rule":{"level":4,"description":"AquaOps : Accès refusé sur la Gateway","id":"100201","firedtimes":10}`
+- `"decoder":{"name":"json"}`
+- `"location":"/var/log/aquaops/gateway.log"`
+
+## Conclusion
+La collecte des logs applicatifs fonctionne de bout en bout (écriture → lecture par l'agent → décodage → règle → alerte).
+## Validation sur le realm aquaops (2026-12-02)
+- 5 échecs de connexion réels sur le realm aquaops (Keycloak de la stack aquaops-test) -> règle 100103 (brute force) déclenchée, compte 1 -> 2.
+- Preuves : alerte-bruteforce-keycloak-aquaops.json, keycloak-logs-realm-aquaops.txt.
+- Limite : le flux docker logs reste une solution de test (scripts/keycloak-log-follow.sh).
+
+## Passerelle sur vrai trafic (2026-12-02)
+- Un nginx (deploy/wazuh/gw-proxy) devant la passerelle écrit un log d'accès JSON (/var/log/aquaops/nginx/gateway.log) car la passerelle n'écrit aucun log d'accès.
+- 12 vrais refus 401 -> règle 100210 (11 alertes) et rafale 100211 (1 alerte).
+- Limites : la rafale n'est pas regroupée par IP ; le trafic passe par notre nginx de test (port 8081), pas par le flux direct du frontend ; ModSecurity pas encore testé.
+
+## ModSecurity (WAF) sur vrai trafic (2026-12-02)
+- Un conteneur OWASP ModSecurity CRS (deploy/wazuh/modsec-proxy) devant la passerelle.
+- Une attaque par injection SQL (`?id=1 OR 1=1`) a été bloquée (403) et loguée en JSON.
+- Wazuh a détecté l'alerte via la règle 100220 (niveau 8, MITRE T1190).
+- Preuve : alerte-modsecurity-waf.json.

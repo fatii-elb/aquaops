@@ -32,3 +32,29 @@
     <description>AquaOps : Accès refusé sur la Gateway</description>
   </rule>
 </group>
+
+<group name="aquaops,gateway,">
+  <rule id="100210" level="4">
+    <decoded_as>json</decoded_as>
+    <field name="service">^gateway$</field>
+    <field name="http_status">^401$|^403$</field>
+    <description>AquaOps : accès refusé sur la passerelle (401/403, log réel)</description>
+    <mitre><id>T1190</id></mitre>
+  </rule>
+  <rule id="100211" level="8" frequency="10" timeframe="60">
+    <if_matched_sid>100210</if_matched_sid>
+    <same_field>remote_ip</same_field>
+    <description>AquaOps : rafale de 401/403 sur la passerelle (10 en 60 s, même IP, log réel)</description>
+    <mitre><id>T1190</id></mitre>
+  </rule>
+</group>
+
+<group name="aquaops,modsecurity,">
+  <rule id="100220" level="8">
+    <decoded_as>json</decoded_as>
+    <field name="service">^modsecurity$</field>
+    <match>ModSecurity: Access denied</match>
+    <description>AquaOps : WAF ModSecurity a bloqué une attaque (CRS)</description>
+    <mitre><id>T1190</id></mitre>
+  </rule>
+</group>
