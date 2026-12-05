@@ -100,7 +100,13 @@
         <span class="material-symbols-outlined text-[24px] text-primary">pin_drop</span>
         <div class="font-body-sm text-body-sm text-on-surface">
           <p class="font-semibold">{{ zones.name(inc.zoneId) }}@if (inc.sensorId) { · capteur {{ inc.sensorId }} }</p>
-          <p class="font-mono-telemetry text-mono-telemetry text-secondary">Anomalie : {{ inc.anomalyId ?? '—' }}</p>
+          <p class="font-mono-telemetry text-mono-telemetry text-secondary">Anomalie :
+            @if (inc.anomalyId) {
+              <a data-testid="anomaly-link" routerLink="/alerts" [queryParams]="{ anomaly: inc.anomalyId }" class="text-primary underline">{{ inc.anomalyId }}</a>
+            } @else {
+              —
+            }
+          </p>
         </div>
       </div>
     </div>
