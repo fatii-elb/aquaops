@@ -10,8 +10,8 @@ privilégié (`k3s-deploy.yml`, runner auto-hébergé).
 | --- | --- | --- | --- | --- |
 | `iac` | Trivy config 0.76.2 | `deploy/` : Terraform (évalué avec `envs/rc11.tfvars`), manifestes de E2 (`deploy/k8s`), Dockerfiles | sévérité **CRITICAL** | `iac-reports/iac-trivy.txt` (toutes sévérités, fichier et ligne) |
 | `iac` | Checkov 3.4.0 | `deploy/terraform` (ressources `kubernetes_*`, que Trivy ne sait pas analyser) et `deploy/k8s` | liste `CHECKOV_HARD_FAIL` (ci-dessous) | `iac-reports/iac-checkov.sarif` + journal du job |
-| `sca-trivy` | Trivy rootfs 0.76.2 | les **8 jars** Spring Boot (exactement ce que livrent les images), base Java de Trivy (avis GitHub) | **CRITICAL corrigeable** | `sca-trivy/sca-trivy.{json,txt}` (HIGH et CRITICAL) |
-| `sca-owasp` | OWASP Dependency-Check 13.0.0 (plugin Maven) | les 8 services, base NVD | **CVSS ≥ 9** (= CRITICAL) | `sca-dependency-check/<service>/dependency-check-report.{html,json}` |
+| `sca-trivy` | Trivy rootfs 0.76.2 | les **9 jars** Spring Boot (exactement ce que livrent les images), base Java de Trivy (avis GitHub) | **CRITICAL corrigeable** | `sca-trivy/sca-trivy.{json,txt}` (HIGH et CRITICAL) |
+| `sca-owasp` | OWASP Dependency-Check 13.0.0 (plugin Maven) | les 9 services, base NVD | **CVSS ≥ 9** (= CRITICAL) | `sca-dependency-check/<service>/dependency-check-report.{html,json}` |
 | `build-java`, `build-frontend` | Trivy 0.76.2, format CycloneDX | les 8 images applicatives construites pour le commit | Échec de génération ou de validation du SBOM | `sbom-<image>-cyclonedx` (JSON, 90 jours) |
 
 Dans le workflow Security, outils figés par **version et empreinte** (`sha256`)
@@ -49,7 +49,7 @@ Mesuré sur ce dépôt (16/11/2026) :
 ## Une analyse incomplète n'est jamais un succès
 
 - Trivy : un échec de téléchargement de sa base sort en erreur, le job échoue.
-  En plus, `sca-trivy` vérifie que les 8 jars ont été lus et qu'au moins 100
+  En plus, `sca-trivy` vérifie que les 9 jars ont été lus et qu'au moins 100
   paquets Java ont été trouvés (789 mesurés), sinon échec « incomplete scan ».
 - Dependency-Check : **exige une clé d'API NVD** (secret de dépôt
   `NVD_API_KEY`). Vérifié : sans clé, la version 13 s'arrête en erreur
@@ -62,7 +62,7 @@ Mesuré sur ce dépôt (16/11/2026) :
   donnés aux PR de forks, et la clé ne doit pas l'être. Les PR ont `sca-trivy`.
 - OSS Index (Sonatype) est désactivé : il demande désormais un compte.
 - **Contrôle de complétude de Dependency-Check** (ajouté le 19/11/2026) : un
-  job vert exige, pour **chacun des 8 services**, un rapport JSON, au moins
+  job vert exige, pour **chacun des 9 services**, un rapport JSON, au moins
   10 dépendances lues et des données NVD datant de **8 jours au plus**
   (`scanInfo.dataSource`, entrées « NVD API Last Checked / Last Modified »).
   Tout le reste échoue, y compris un format de rapport inconnu (le contrôle

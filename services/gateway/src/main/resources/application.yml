@@ -46,6 +46,12 @@ spring:
               predicates:
                 - Path=/api/simulator/**
 
+            # T-10 : Dashboard (dashboard-service, lecture seule).
+            - id: dashboard
+              uri: ${aquaops.gateway.targets.dashboard}
+              predicates:
+                - Path=/api/dashboard/**
+
 # Default routing (Sprint 4, unchanged): fixed addresses, one variable per service.
 aquaops:
   gateway:
@@ -56,6 +62,7 @@ aquaops:
       incidents: ${INCIDENTS_URL:http://localhost:8084}
       notifications: ${NOTIFICATIONS_URL:http://localhost:8085}
       simulator: ${SIMULATOR_URL:http://localhost:8086}
+      dashboard: ${DASHBOARD_URL:http://localhost:8087}
   telemetry-ingest:
     api-key: ${SIMULATOR_API_KEY:local-dev-only}
     requests-per-second: ${TELEMETRY_INGEST_RATE_LIMIT:500}

@@ -26,7 +26,7 @@ class StaticRoutingTests {
 	private ApplicationContext context;
 
 	@Test
-	void sixRoutesKeepTheirApiPrefix() {
+	void sevenRoutesKeepTheirApiPrefix() {
 		Map<String, Route> routes = RouteTargets.byId(routeLocator);
 
 		assertThat(routes).containsOnlyKeys(RouteTargets.PREFIXES.keySet());
@@ -42,7 +42,8 @@ class StaticRoutingTests {
 				"detection", "http://localhost:8083",
 				"incidents", "http://localhost:8084",
 				"notifications", "http://localhost:8085",
-				"simulator", "http://localhost:8086"));
+				"simulator", "http://localhost:8086",
+				"dashboard", "http://localhost:8087"));
 	}
 
 	@Test

@@ -59,6 +59,7 @@ Service folder names: lowercase, hyphens, ending in `-service`
 | Incidents | 8084 |
 | Notifications | 8085 |
 | Simulator | 8086 |
+| Dashboard (T-10) | 8087 |
 | Keycloak | **8180** (its default 8080 clashes with the gateway) |
 | Eureka server | 8761 |
 | PostgreSQL | 5432 |
@@ -77,6 +78,7 @@ Each service prefixes **all** its own paths with its name:
 | Incidents | `/api/incidents/**` | `/api/incidents/12` |
 | Notifications | `/api/notifications/**` | `/api/notifications/subscribe` |
 | Simulator | `/api/simulator/**` | `/api/simulator/scenarios` |
+| Dashboard (T-10) | `/api/dashboard/**` | `/api/dashboard/overview` |
 
 Why: the gateway routes by the start of the path. Without the prefix, it cannot
 tell which service a request belongs to.

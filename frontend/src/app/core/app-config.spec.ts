@@ -9,6 +9,8 @@ const DEFAUTS = {
   sensorDataMode: 'mock',
   sensorSilenceThresholdSeconds: 10,
   sensorLookbackSeconds: 120,
+  dashboardBaseUrl: '/api/dashboard',
+  dashboardRefreshSeconds: 5,
 };
 
 describe('loadAppConfig', () => {
