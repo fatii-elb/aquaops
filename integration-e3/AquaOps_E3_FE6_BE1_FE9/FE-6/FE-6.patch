@@ -1,0 +1,730 @@
+diff --git a/frontend/src/app/app.routes.ts b/frontend/src/app/app.routes.ts
+index c3cf857..4155520 100644
+--- a/frontend/src/app/app.routes.ts
++++ b/frontend/src/app/app.routes.ts
+@@ -7,6 +7,7 @@ import { Audit } from './features/audit/audit';
+ import { authGuard, roleGuard } from './core/auth.guard';
+ import { IncidentCenter } from './features/incidents/incident-center/incident-center';
+ import { AssetsPage } from './features/assets/assets-page/assets-page';
++import { ComingSoon } from './features/placeholder/coming-soon';
+ 
+ export const routes: Routes = [
+   { path: 'login', component: Login },
+@@ -14,6 +15,25 @@ export const routes: Routes = [
+   { path: 'incidents', component: IncidentCenter, canActivate: [authGuard] },
+   { path: 'incidents/:id', component: IncidentCenter, canActivate: [authGuard] },
+   { path: 'assets', component: AssetsPage, canActivate: [roleGuard('administrateur')] },
++  // Pages d'attente (FE-6) : à remplacer par la page de leur responsable.
++  {
++    path: 'telemetry',
++    component: ComingSoon,
++    canActivate: [authGuard],
++    data: { title: 'Télémétrie & Capteurs', active: 'telemetry', icon: 'sensors', description: 'Les courbes et les dernières valeurs des capteurs arrivent bientôt.' },
++  },
++  {
++    path: 'reports',
++    component: ComingSoon,
++    canActivate: [authGuard],
++    data: { title: 'Rapports & Analyses', active: 'reports', icon: 'analytics', description: 'Les rapports et les analyses du réseau arrivent bientôt.' },
++  },
++  {
++    path: 'observability',
++    component: ComingSoon,
++    canActivate: [authGuard],
++    data: { title: 'Observabilité', active: 'observability', icon: 'monitor_heart', description: "Les tableaux de bord d'observabilité arrivent bientôt." },
++  },
+   { path: 'administration', component: Administration, canActivate: [roleGuard('administrateur')] },
+   { path: 'audit', component: Audit, canActivate: [roleGuard('superviseur', 'administrateur')] },
+   { path: 'forbidden', component: Forbidden },
+diff --git a/frontend/src/app/core/layout/app-shell.links.spec.ts b/frontend/src/app/core/layout/app-shell.links.spec.ts
+new file mode 100644
+index 0000000..b89d2cc
+--- /dev/null
++++ b/frontend/src/app/core/layout/app-shell.links.spec.ts
+@@ -0,0 +1,29 @@
++import { provideHttpClient } from '@angular/common/http';
++import { provideHttpClientTesting } from '@angular/common/http/testing';
++import { TestBed } from '@angular/core/testing';
++import { provideRouter } from '@angular/router';
++import { describe, expect, it } from 'vitest';
++import { AuthService } from '../auth.service';
++import { EVENT_SOURCE_FACTORY } from '../notification-stream';
++import { AppShell } from './app-shell';
++
++describe('AppShell : liens des pages d\'attente (FE-6)', () => {
++  it('Télémétrie, Rapports et Observabilité sont des liens pour tous les rôles', () => {
++    TestBed.configureTestingModule({
++      imports: [AppShell],
++      providers: [
++        provideRouter([]),
++        provideHttpClient(),
++        provideHttpClientTesting(),
++        { provide: AuthService, useValue: { username: 'u', hasAnyRole: () => false, logout() {} } },
++        { provide: EVENT_SOURCE_FACTORY, useValue: () => ({ onopen: null, onerror: null, onmessage: null, close() {} }) },
++      ],
++    });
++    const fixture = TestBed.createComponent(AppShell);
++    fixture.detectChanges();
++    const el: HTMLElement = fixture.nativeElement;
++    for (const href of ['/telemetry', '/reports', '/observability', '/dashboard', '/incidents']) {
++      expect(el.querySelector(`nav a[href="${href}"]`), href).not.toBeNull();
++    }
++  });
++});
+diff --git a/frontend/src/app/core/layout/app-shell.ts b/frontend/src/app/core/layout/app-shell.ts
+index 3f38a40..5dd5b35 100644
+--- a/frontend/src/app/core/layout/app-shell.ts
++++ b/frontend/src/app/core/layout/app-shell.ts
+@@ -34,12 +34,12 @@ export class AppShell {
+   private readonly allNav: NavItem[] = [
+     { key: 'dashboard', icon: 'grid_view', label: 'Tableau de bord', link: '/dashboard' },
+     { key: 'assets', icon: 'hub', label: 'Réseau & Actifs', link: '/assets', roles: ['administrateur'] },
+-    { key: 'telemetry', icon: 'sensors', label: 'Télémétrie & Capteurs' },
++    { key: 'telemetry', icon: 'sensors', label: 'Télémétrie & Capteurs', link: '/telemetry' },
+     { key: 'alerts', icon: 'warning', label: 'Alertes & Anomalies' },
+     { key: 'incidents', icon: 'emergency', label: 'Incidents', link: '/incidents' },
+     { key: 'interventions', icon: 'engineering', label: 'Interventions' },
+-    { key: 'reports', icon: 'analytics', label: 'Rapports & Analyses' },
+-    { key: 'observability', icon: 'monitor_heart', label: 'Observabilité' },
++    { key: 'reports', icon: 'analytics', label: 'Rapports & Analyses', link: '/reports' },
++    { key: 'observability', icon: 'monitor_heart', label: 'Observabilité', link: '/observability' },
+     { key: 'admin', icon: 'admin_panel_settings', label: 'Administration', link: '/administration' },
+   ];
+ 
+diff --git a/frontend/src/app/features/placeholder/coming-soon.html b/frontend/src/app/features/placeholder/coming-soon.html
+new file mode 100644
+index 0000000..140abd6
+--- /dev/null
++++ b/frontend/src/app/features/placeholder/coming-soon.html
+@@ -0,0 +1,12 @@
++<app-shell [title]="title" [active]="active">
++  <div class="flex flex-1 items-center justify-center p-space-xl lg:p-space-2xl">
++    <section class="flex w-full max-w-xl flex-col items-center gap-space-md rounded-xl bg-surface-container-lowest p-space-2xl text-center shadow-sm" data-testid="coming-soon">
++      <span class="flex h-16 w-16 items-center justify-center rounded-2xl bg-primary-fixed text-primary">
++        <span class="material-symbols-outlined text-[32px]">{{ icon }}</span>
++      </span>
++      <span class="rounded-full bg-secondary-container px-space-sm py-space-2xs font-label-sm text-label-sm font-bold uppercase tracking-wider text-on-secondary-container">Bientôt disponible</span>
++      <h1 class="font-display-md text-display-md tracking-tight text-on-surface">{{ title }}</h1>
++      <p class="font-body-md text-body-md text-on-surface-variant">{{ description }}</p>
++    </section>
++  </div>
++</app-shell>
+diff --git a/frontend/src/app/features/placeholder/coming-soon.spec.ts b/frontend/src/app/features/placeholder/coming-soon.spec.ts
+new file mode 100644
+index 0000000..84d38ae
+--- /dev/null
++++ b/frontend/src/app/features/placeholder/coming-soon.spec.ts
+@@ -0,0 +1,56 @@
++import { provideHttpClient } from '@angular/common/http';
++import { provideHttpClientTesting } from '@angular/common/http/testing';
++import { TestBed } from '@angular/core/testing';
++import { ActivatedRoute, provideRouter } from '@angular/router';
++import { describe, expect, it } from 'vitest';
++import { AuthService } from '../../core/auth.service';
++import { EVENT_SOURCE_FACTORY } from '../../core/notification-stream';
++import { ComingSoon } from './coming-soon';
++import { routes } from '../../app.routes';
++
++function render(data: Record<string, unknown>): HTMLElement {
++  TestBed.configureTestingModule({
++    imports: [ComingSoon],
++    providers: [
++      provideRouter([]),
++      provideHttpClient(),
++      provideHttpClientTesting(),
++      { provide: ActivatedRoute, useValue: { snapshot: { data } } },
++      { provide: AuthService, useValue: { username: 'u', hasAnyRole: () => true, logout() {} } },
++      { provide: EVENT_SOURCE_FACTORY, useValue: () => ({ onopen: null, onerror: null, onmessage: null, close() {} }) },
++    ],
++  });
++  const fixture = TestBed.createComponent(ComingSoon);
++  fixture.detectChanges();
++  return fixture.nativeElement;
++}
++
++describe('ComingSoon', () => {
++  it('affiche le titre et la description fournis par la route', () => {
++    const el = render({ title: 'Rapports & Analyses', active: 'reports', icon: 'analytics', description: 'Bientôt des rapports.' });
++    const card = el.querySelector('[data-testid="coming-soon"]')!;
++    expect(card.textContent).toContain('Rapports & Analyses');
++    expect(card.textContent).toContain('Bientôt des rapports.');
++    expect(card.textContent).toContain('Bientôt disponible');
++  });
++
++  it('a des valeurs par défaut sans données de route', () => {
++    expect(render({}).querySelector('[data-testid="coming-soon"]')!.textContent).toContain('Bientôt disponible');
++  });
++});
++
++describe('routes des pages d\'attente (FE-6)', () => {
++  it.each(['telemetry', 'reports', 'observability'])('/%s existe et exige une connexion', (path) => {
++    const route = routes.find((r) => r.path === path);
++    expect(route).toBeDefined();
++    expect(route?.canActivate?.length).toBe(1);
++    expect(route?.data?.['title']).toBeTruthy();
++    expect(route?.data?.['active']).toBe(path);
++  });
++
++  it('les routes existantes sont conservées', () => {
++    for (const path of ['login', 'dashboard', 'incidents', 'incidents/:id', 'assets', 'administration', 'audit', 'forbidden']) {
++      expect(routes.some((r) => r.path === path)).toBe(true);
++    }
++  });
++});
+diff --git a/frontend/src/app/features/placeholder/coming-soon.ts b/frontend/src/app/features/placeholder/coming-soon.ts
+new file mode 100644
+index 0000000..4da1823
+--- /dev/null
++++ b/frontend/src/app/features/placeholder/coming-soon.ts
+@@ -0,0 +1,22 @@
++import { Component, inject } from '@angular/core';
++import { ActivatedRoute } from '@angular/router';
++import { AppShell } from '../../core/layout/app-shell';
++
++/**
++ * Page d'attente d'une fonctionnalité pas encore développée. Les informations viennent de la route :
++ * data: { title, active, icon, description }. Le responsable de la fonctionnalité remplace la route par sa page.
++ */
++@Component({
++  selector: 'app-coming-soon',
++  imports: [AppShell],
++  templateUrl: './coming-soon.html',
++})
++export class ComingSoon {
++  private data = inject(ActivatedRoute).snapshot.data;
++
++  protected readonly title: string = this.data['title'] ?? 'Bientôt disponible';
++  protected readonly active: string = this.data['active'] ?? 'dashboard';
++  protected readonly icon: string = this.data['icon'] ?? 'construction';
++  protected readonly description: string =
++    this.data['description'] ?? "Cette fonctionnalité est en cours de développement.";
++}
+diff --git a/frontend/src/app/shared/badges/badge-labels.ts b/frontend/src/app/shared/badges/badge-labels.ts
+new file mode 100644
+index 0000000..af1c108
+--- /dev/null
++++ b/frontend/src/app/shared/badges/badge-labels.ts
+@@ -0,0 +1,26 @@
++export type Severity = 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL';
++export type AnomalyStatus = 'OPEN' | 'RESOLVED';
++
++export const SEVERITY_LABELS: Record<Severity, string> = {
++  LOW: 'Faible',
++  MEDIUM: 'Moyenne',
++  HIGH: 'Haute',
++  CRITICAL: 'Critique',
++};
++
++export const SEVERITY_CLASSES: Record<Severity, string> = {
++  LOW: 'bg-surface-container-high text-on-surface-variant',
++  MEDIUM: 'bg-secondary-container text-on-secondary-container',
++  HIGH: 'bg-amber-100 text-amber-900',
++  CRITICAL: 'bg-error-container text-on-error-container',
++};
++
++export const STATUS_LABELS: Record<AnomalyStatus, string> = {
++  OPEN: 'Ouverte',
++  RESOLVED: 'Résolue',
++};
++
++export const STATUS_CLASSES: Record<AnomalyStatus, string> = {
++  OPEN: 'bg-primary-fixed text-on-primary-fixed-variant',
++  RESOLVED: 'bg-tertiary-fixed/50 text-on-tertiary-fixed-variant',
++};
+diff --git a/frontend/src/app/shared/badges/badges.spec.ts b/frontend/src/app/shared/badges/badges.spec.ts
+new file mode 100644
+index 0000000..98c7baf
+--- /dev/null
++++ b/frontend/src/app/shared/badges/badges.spec.ts
+@@ -0,0 +1,28 @@
++import { TestBed } from '@angular/core/testing';
++import { describe, expect, it } from 'vitest';
++import { SEVERITY_LABELS, STATUS_LABELS } from './badge-labels';
++import { SeverityBadge } from './severity-badge';
++import { StatusBadge } from './status-badge';
++
++describe('badges', () => {
++  it('libellés français des quatre gravités et des deux statuts', () => {
++    expect(SEVERITY_LABELS).toEqual({ LOW: 'Faible', MEDIUM: 'Moyenne', HIGH: 'Haute', CRITICAL: 'Critique' });
++    expect(STATUS_LABELS).toEqual({ OPEN: 'Ouverte', RESOLVED: 'Résolue' });
++  });
++
++  it('SeverityBadge affiche la gravité, en rouge pour critique', () => {
++    const f = TestBed.createComponent(SeverityBadge);
++    f.componentRef.setInput('severity', 'CRITICAL');
++    f.detectChanges();
++    const badge = f.nativeElement.querySelector('[data-testid="severity-badge"]') as HTMLElement;
++    expect(badge.textContent).toContain('Critique');
++    expect(badge.className).toContain('bg-error-container');
++  });
++
++  it('StatusBadge affiche le statut', () => {
++    const f = TestBed.createComponent(StatusBadge);
++    f.componentRef.setInput('status', 'RESOLVED');
++    f.detectChanges();
++    expect(f.nativeElement.querySelector('[data-testid="status-badge"]').textContent).toContain('Résolue');
++  });
++});
+diff --git a/frontend/src/app/shared/badges/severity-badge.ts b/frontend/src/app/shared/badges/severity-badge.ts
+new file mode 100644
+index 0000000..507051d
+--- /dev/null
++++ b/frontend/src/app/shared/badges/severity-badge.ts
+@@ -0,0 +1,15 @@
++import { Component, computed, input } from '@angular/core';
++import { SEVERITY_CLASSES, SEVERITY_LABELS, Severity } from './badge-labels';
++
++/** Pastille de gravité (faible, moyenne, haute, critique). */
++@Component({
++  selector: 'app-severity-badge',
++  template: `<span
++    class="inline-flex items-center rounded-full px-space-sm py-space-2xs font-label-sm text-label-sm font-semibold {{ classes() }}"
++    data-testid="severity-badge">{{ label() }}</span>`,
++})
++export class SeverityBadge {
++  readonly severity = input.required<Severity>();
++  protected readonly label = computed(() => SEVERITY_LABELS[this.severity()] ?? this.severity());
++  protected readonly classes = computed(() => SEVERITY_CLASSES[this.severity()] ?? SEVERITY_CLASSES.MEDIUM);
++}
+diff --git a/frontend/src/app/shared/badges/status-badge.ts b/frontend/src/app/shared/badges/status-badge.ts
+new file mode 100644
+index 0000000..dc79f0f
+--- /dev/null
++++ b/frontend/src/app/shared/badges/status-badge.ts
+@@ -0,0 +1,16 @@
++import { Component, computed, input } from '@angular/core';
++import { AnomalyStatus, STATUS_CLASSES, STATUS_LABELS } from './badge-labels';
++
++/** Pastille de statut d'une anomalie (ouverte, résolue). */
++@Component({
++  selector: 'app-status-badge',
++  template: `<span
++    class="inline-flex items-center gap-space-2xs rounded-full px-space-sm py-space-2xs font-label-sm text-label-sm font-semibold {{ classes() }}"
++    data-testid="status-badge">
++    <span class="h-1.5 w-1.5 rounded-full bg-current"></span>{{ label() }}</span>`,
++})
++export class StatusBadge {
++  readonly status = input.required<AnomalyStatus>();
++  protected readonly label = computed(() => STATUS_LABELS[this.status()] ?? this.status());
++  protected readonly classes = computed(() => STATUS_CLASSES[this.status()] ?? STATUS_CLASSES.OPEN);
++}
+diff --git a/frontend/src/app/shared/http-errors.spec.ts b/frontend/src/app/shared/http-errors.spec.ts
+new file mode 100644
+index 0000000..5450a67
+--- /dev/null
++++ b/frontend/src/app/shared/http-errors.spec.ts
+@@ -0,0 +1,44 @@
++import { describe, expect, it } from 'vitest';
++import { describeHttpError } from './http-errors';
++
++describe('describeHttpError', () => {
++  it('service injoignable (code 0) : réessayable', () => {
++    const e = describeHttpError({ status: 0 }, 'les anomalies');
++    expect(e.kind).toBe('network');
++    expect(e.retryable).toBe(true);
++    expect(e.message).toContain('les anomalies');
++  });
++
++  it('401 : session expirée, non réessayable', () => {
++    const e = describeHttpError({ status: 401 });
++    expect(e.kind).toBe('auth');
++    expect(e.retryable).toBe(false);
++    expect(e.message).toContain('session');
++  });
++
++  it('403 : accès refusé selon le rôle', () => {
++    const e = describeHttpError({ status: 403 }, 'les anomalies');
++    expect(e.kind).toBe('forbidden');
++    expect(e.message).toContain('rôle');
++  });
++
++  it('404 et 400', () => {
++    expect(describeHttpError({ status: 404 }).kind).toBe('not-found');
++    const bad = describeHttpError({ status: 400, error: { message: 'size trop grand' } });
++    expect(bad.kind).toBe('invalid');
++    expect(bad.message).toContain('size trop grand');
++    expect(describeHttpError({ status: 400, error: null }).message.includes('()')).toBe(false);
++  });
++
++  it('5xx : erreur serveur réessayable', () => {
++    const e = describeHttpError({ status: 503 });
++    expect(e.kind).toBe('server');
++    expect(e.retryable).toBe(true);
++  });
++
++  it('erreur inattendue ou valeur absurde : ne plante pas', () => {
++    expect(describeHttpError({ status: 418 }).kind).toBe('unknown');
++    expect(describeHttpError(undefined).kind).toBe('network');
++    expect(describeHttpError('boom').kind).toBe('network');
++  });
++});
+diff --git a/frontend/src/app/shared/http-errors.ts b/frontend/src/app/shared/http-errors.ts
+new file mode 100644
+index 0000000..71fccb9
+--- /dev/null
++++ b/frontend/src/app/shared/http-errors.ts
+@@ -0,0 +1,42 @@
++/** Erreur d'appel HTTP traduite pour l'utilisateur. Sans dépendance Angular : utilisable partout, testable seule. */
++export type HttpErrorKind = 'network' | 'auth' | 'forbidden' | 'not-found' | 'invalid' | 'server' | 'unknown';
++
++export interface HttpErrorInfo {
++  kind: HttpErrorKind;
++  status: number;
++  /** Message prêt à être affiché. */
++  message: string;
++  /** Vrai si un nouvel essai a une chance de réussir (réseau, serveur). */
++  retryable: boolean;
++}
++
++/**
++ * Transforme une erreur HTTP en message compréhensible.
++ * `subject` complète les phrases : « Impossible de charger les anomalies ».
++ */
++export function describeHttpError(err: unknown, subject = 'les données'): HttpErrorInfo {
++  const raw = err as { status?: unknown; error?: { message?: unknown } | null } | null;
++  const status = typeof raw?.status === 'number' ? raw.status : 0;
++
++  if (status === 0) {
++    return { kind: 'network', status, retryable: true, message: `Impossible de charger ${subject} : le service est injoignable.` };
++  }
++  if (status === 401) {
++    return { kind: 'auth', status, retryable: false, message: 'Votre session a expiré. Reconnectez-vous pour continuer.' };
++  }
++  if (status === 403) {
++    return { kind: 'forbidden', status, retryable: false, message: `Accès refusé : votre rôle ne permet pas de consulter ${subject}.` };
++  }
++  if (status === 404) {
++    return { kind: 'not-found', status, retryable: false, message: `Impossible de trouver ${subject}.` };
++  }
++  if (status === 400) {
++    const server = raw?.error?.message;
++    const detail = typeof server === 'string' && server.trim() !== '' ? ` (${server.trim()})` : '';
++    return { kind: 'invalid', status, retryable: false, message: `La demande a été refusée par le serveur${detail}.` };
++  }
++  if (status >= 500) {
++    return { kind: 'server', status, retryable: true, message: `Le service a rencontré une erreur en chargeant ${subject}. Réessayez dans un instant.` };
++  }
++  return { kind: 'unknown', status, retryable: false, message: `Erreur inattendue (code ${status}).` };
++}
+diff --git a/frontend/src/app/shared/pagination/pagination.html b/frontend/src/app/shared/pagination/pagination.html
+new file mode 100644
+index 0000000..70d9852
+--- /dev/null
++++ b/frontend/src/app/shared/pagination/pagination.html
+@@ -0,0 +1,25 @@
++<div class="flex flex-wrap items-center justify-between gap-space-md border-t border-outline-variant/30 px-space-xl py-space-md">
++  <p class="font-label-md text-label-md text-on-surface-variant" data-testid="pagination-info" aria-live="polite">
++    {{ from() }}–{{ to() }} sur {{ total() }}
++  </p>
++  <div class="flex items-center gap-space-sm">
++    <label class="flex items-center gap-space-xs font-label-sm text-label-sm text-secondary">
++      Lignes
++      <select aria-label="Lignes par page" (change)="changeSize($any($event.target).value)"
++        class="rounded-lg bg-surface-container-low px-space-sm py-space-2xs font-label-md text-label-md text-on-surface outline-none focus:ring-1 focus:ring-primary">
++        @for (n of sizes(); track n) {
++          <option [value]="n" [selected]="n === size()">{{ n }}</option>
++        }
++      </select>
++    </label>
++    <button type="button" data-testid="pagination-prev" aria-label="Page précédente" [disabled]="!hasPrevious()" (click)="previous()"
++      class="rounded-lg p-space-xs text-on-surface-variant transition-colors hover:bg-surface-container-high disabled:opacity-40">
++      <span class="material-symbols-outlined text-[20px]">chevron_left</span>
++    </button>
++    <span class="font-label-md text-label-md text-on-surface">Page {{ page() + 1 }} / {{ pageCount() }}</span>
++    <button type="button" data-testid="pagination-next" aria-label="Page suivante" [disabled]="!hasNext()" (click)="next()"
++      class="rounded-lg p-space-xs text-on-surface-variant transition-colors hover:bg-surface-container-high disabled:opacity-40">
++      <span class="material-symbols-outlined text-[20px]">chevron_right</span>
++    </button>
++  </div>
++</div>
+diff --git a/frontend/src/app/shared/pagination/pagination.spec.ts b/frontend/src/app/shared/pagination/pagination.spec.ts
+new file mode 100644
+index 0000000..36dfc8f
+--- /dev/null
++++ b/frontend/src/app/shared/pagination/pagination.spec.ts
+@@ -0,0 +1,53 @@
++import { TestBed } from '@angular/core/testing';
++import { describe, expect, it } from 'vitest';
++import { Pagination } from './pagination';
++
++function render(page: number, size: number, total: number) {
++  const fixture = TestBed.createComponent(Pagination);
++  fixture.componentRef.setInput('page', page);
++  fixture.componentRef.setInput('size', size);
++  fixture.componentRef.setInput('total', total);
++  const pages: number[] = [];
++  const sizes: number[] = [];
++  fixture.componentInstance.pageChange.subscribe((p) => pages.push(p));
++  fixture.componentInstance.sizeChange.subscribe((s) => sizes.push(s));
++  fixture.detectChanges();
++  const el = fixture.nativeElement as HTMLElement;
++  return { el, pages, sizes, info: () => el.querySelector('[data-testid="pagination-info"]')!.textContent!.trim() };
++}
++
++describe('Pagination', () => {
++  it('affiche la plage et le nombre de pages', () => {
++    const { el, info } = render(0, 20, 45);
++    expect(info()).toBe('1–20 sur 45');
++    expect(el.textContent).toContain('Page 1 / 3');
++  });
++
++  it('dernière page : plage tronquée, suivant désactivé', () => {
++    const { el, info } = render(2, 20, 45);
++    expect(info()).toBe('41–45 sur 45');
++    expect((el.querySelector('[data-testid="pagination-next"]') as HTMLButtonElement).disabled).toBe(true);
++  });
++
++  it('liste vide : 0–0 sur 0, rien à parcourir', () => {
++    const { el, info } = render(0, 20, 0);
++    expect(info()).toBe('0–0 sur 0');
++    expect((el.querySelector('[data-testid="pagination-prev"]') as HTMLButtonElement).disabled).toBe(true);
++    expect((el.querySelector('[data-testid="pagination-next"]') as HTMLButtonElement).disabled).toBe(true);
++  });
++
++  it('émet la page demandée (comptée depuis 0)', () => {
++    const { el, pages } = render(1, 20, 100);
++    (el.querySelector('[data-testid="pagination-next"]') as HTMLButtonElement).click();
++    (el.querySelector('[data-testid="pagination-prev"]') as HTMLButtonElement).click();
++    expect(pages).toEqual([2, 0]);
++  });
++
++  it('émet la nouvelle taille de page', () => {
++    const { el, sizes } = render(0, 20, 100);
++    const select = el.querySelector('select') as HTMLSelectElement;
++    select.value = '50';
++    select.dispatchEvent(new Event('change'));
++    expect(sizes).toEqual([50]);
++  });
++});
+diff --git a/frontend/src/app/shared/pagination/pagination.ts b/frontend/src/app/shared/pagination/pagination.ts
+new file mode 100644
+index 0000000..d9cd0e6
+--- /dev/null
++++ b/frontend/src/app/shared/pagination/pagination.ts
+@@ -0,0 +1,38 @@
++import { Component, computed, input, output } from '@angular/core';
++
++/** Pied de tableau : plage affichée, taille de page, page précédente et suivante. La page est comptée à partir de 0. */
++@Component({
++  selector: 'app-pagination',
++  templateUrl: './pagination.html',
++})
++export class Pagination {
++  readonly page = input(0);
++  readonly size = input(20);
++  readonly total = input(0);
++  readonly sizes = input<number[]>([10, 20, 50]);
++
++  readonly pageChange = output<number>();
++  readonly sizeChange = output<number>();
++
++  protected readonly pageCount = computed(() => Math.max(1, Math.ceil(this.total() / this.size())));
++  protected readonly from = computed(() => (this.total() === 0 ? 0 : this.page() * this.size() + 1));
++  protected readonly to = computed(() => Math.min(this.total(), (this.page() + 1) * this.size()));
++  protected readonly hasPrevious = computed(() => this.page() > 0);
++  protected readonly hasNext = computed(() => this.page() + 1 < this.pageCount());
++
++  protected previous(): void {
++    if (this.hasPrevious()) {
++      this.pageChange.emit(this.page() - 1);
++    }
++  }
++
++  protected next(): void {
++    if (this.hasNext()) {
++      this.pageChange.emit(this.page() + 1);
++    }
++  }
++
++  protected changeSize(value: string): void {
++    this.sizeChange.emit(Number(value));
++  }
++}
+diff --git a/frontend/src/app/shared/polling.spec.ts b/frontend/src/app/shared/polling.spec.ts
+new file mode 100644
+index 0000000..cd07085
+--- /dev/null
++++ b/frontend/src/app/shared/polling.spec.ts
+@@ -0,0 +1,40 @@
++import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
++import { pollEvery } from './polling';
++
++describe('pollEvery', () => {
++  beforeEach(() => vi.useFakeTimers());
++  afterEach(() => vi.useRealTimers());
++
++  it('émet tout de suite, puis à chaque intervalle', () => {
++    let ticks = 0;
++    const sub = pollEvery(10_000, () => true).subscribe(() => ticks++);
++    expect(ticks).toBe(1);
++    vi.advanceTimersByTime(9_999);
++    expect(ticks).toBe(1);
++    vi.advanceTimersByTime(1);
++    expect(ticks).toBe(2);
++    vi.advanceTimersByTime(20_000);
++    expect(ticks).toBe(4);
++    sub.unsubscribe();
++  });
++
++  it("n'émet pas pendant que l'onglet est masqué, et reprend ensuite", () => {
++    let visible = true;
++    let ticks = 0;
++    const sub = pollEvery(1000, () => visible).subscribe(() => ticks++);
++    visible = false;
++    vi.advanceTimersByTime(3000);
++    expect(ticks).toBe(1);
++    visible = true;
++    vi.advanceTimersByTime(1000);
++    expect(ticks).toBe(2);
++    sub.unsubscribe();
++  });
++
++  it('cesse d’émettre après désabonnement', () => {
++    let ticks = 0;
++    pollEvery(1000, () => true).subscribe(() => ticks++).unsubscribe();
++    vi.advanceTimersByTime(5000);
++    expect(ticks).toBe(1);
++  });
++});
+diff --git a/frontend/src/app/shared/polling.ts b/frontend/src/app/shared/polling.ts
+new file mode 100644
+index 0000000..d3d20df
+--- /dev/null
++++ b/frontend/src/app/shared/polling.ts
+@@ -0,0 +1,15 @@
++import { Observable, concat, filter, interval, map, of } from 'rxjs';
++
++/**
++ * Émet immédiatement (chargement initial), puis toutes les `intervalMs` millisecondes, sauf quand l'onglet est masqué.
++ * À combiner avec switchMap (pas de requêtes qui se chevauchent) et takeUntilDestroyed.
++ */
++export function pollEvery(intervalMs: number, isVisible: () => boolean = () => !document.hidden): Observable<void> {
++  return concat(
++    of(undefined),
++    interval(intervalMs).pipe(
++      filter(() => isVisible()),
++      map(() => undefined),
++    ),
++  );
++}
+diff --git a/frontend/src/app/shared/state-block/state-block.html b/frontend/src/app/shared/state-block/state-block.html
+new file mode 100644
+index 0000000..18b3d86
+--- /dev/null
++++ b/frontend/src/app/shared/state-block/state-block.html
+@@ -0,0 +1,37 @@
++@switch (kind()) {
++  @case ('loading') {
++    <div class="flex flex-col gap-space-sm px-space-xl pb-space-xl" data-testid="state-loading" aria-busy="true" aria-live="polite">
++      @for (n of skeleton(); track n) {
++        <div class="h-11 animate-pulse rounded-lg bg-surface-container-low"></div>
++      }
++      <span class="sr-only">Chargement en cours…</span>
++    </div>
++  }
++  @case ('empty') {
++    <div class="flex flex-col items-center gap-space-sm px-space-xl pb-space-2xl pt-space-xl text-center" data-testid="state-empty">
++      <span class="flex h-14 w-14 items-center justify-center rounded-full bg-primary-fixed text-primary">
++        <span class="material-symbols-outlined text-[28px]">{{ icon() }}</span>
++      </span>
++      @if (title()) {
++        <h2 class="font-headline-md text-headline-md text-on-surface">{{ title() }}</h2>
++      }
++      @if (message()) {
++        <p class="max-w-md font-body-md text-body-md text-on-surface-variant">{{ message() }}</p>
++      }
++      <ng-content />
++    </div>
++  }
++  @case ('error') {
++    <div role="alert" data-testid="state-error"
++      class="mx-space-xl mb-space-xl flex items-center justify-between gap-space-md rounded-xl bg-error-container px-space-xl py-space-md text-on-error-container">
++      <div class="flex items-center gap-space-sm">
++        <span class="material-symbols-outlined text-[20px]">error</span>
++        <p class="font-body-md text-body-md">{{ message() || 'Une erreur est survenue.' }}</p>
++      </div>
++      @if (retryable()) {
++        <button type="button" data-testid="state-retry" (click)="retry.emit()"
++          class="shrink-0 rounded-lg bg-surface-container-lowest px-space-md py-space-xs font-label-md text-label-md text-error shadow-sm">Réessayer</button>
++      }
++    </div>
++  }
++}
+diff --git a/frontend/src/app/shared/state-block/state-block.spec.ts b/frontend/src/app/shared/state-block/state-block.spec.ts
+new file mode 100644
+index 0000000..a2474dc
+--- /dev/null
++++ b/frontend/src/app/shared/state-block/state-block.spec.ts
+@@ -0,0 +1,41 @@
++import { TestBed } from '@angular/core/testing';
++import { describe, expect, it } from 'vitest';
++import { StateBlock, StateKind } from './state-block';
++
++function render(kind: StateKind, inputs: Record<string, unknown> = {}) {
++  const fixture = TestBed.createComponent(StateBlock);
++  fixture.componentRef.setInput('kind', kind);
++  for (const [k, v] of Object.entries(inputs)) {
++    fixture.componentRef.setInput(k, v);
++  }
++  fixture.detectChanges();
++  return { fixture, el: fixture.nativeElement as HTMLElement };
++}
++
++describe('StateBlock', () => {
++  it('chargement : squelette avec le nombre de lignes demandé', () => {
++    const { el } = render('loading', { rows: 3 });
++    expect(el.querySelector('[data-testid="state-loading"]')).not.toBeNull();
++    expect(el.querySelectorAll('.animate-pulse').length).toBe(3);
++  });
++
++  it('vide : titre et message', () => {
++    const { el } = render('empty', { title: 'Aucune anomalie', message: 'Tout va bien.' });
++    expect(el.querySelector('[data-testid="state-empty"]')!.textContent).toContain('Aucune anomalie');
++    expect(el.textContent).toContain('Tout va bien.');
++  });
++
++  it('erreur : message et bouton Réessayer qui émet', () => {
++    const { fixture, el } = render('error', { message: 'Service injoignable.' });
++    let retries = 0;
++    fixture.componentInstance.retry.subscribe(() => retries++);
++    expect(el.querySelector('[data-testid="state-error"]')!.textContent).toContain('Service injoignable.');
++    (el.querySelector('[data-testid="state-retry"]') as HTMLButtonElement).click();
++    expect(retries).toBe(1);
++  });
++
++  it('erreur non réessayable : pas de bouton', () => {
++    const { el } = render('error', { message: 'Accès refusé.', retryable: false });
++    expect(el.querySelector('[data-testid="state-retry"]')).toBeNull();
++  });
++});
+diff --git a/frontend/src/app/shared/state-block/state-block.ts b/frontend/src/app/shared/state-block/state-block.ts
+new file mode 100644
+index 0000000..c228092
+--- /dev/null
++++ b/frontend/src/app/shared/state-block/state-block.ts
+@@ -0,0 +1,25 @@
++import { Component, input, output } from '@angular/core';
++
++export type StateKind = 'loading' | 'empty' | 'error';
++
++/** Bloc d'état d'une liste : chargement (squelette), absence de données ou erreur avec bouton « Réessayer ». */
++@Component({
++  selector: 'app-state-block',
++  templateUrl: './state-block.html',
++})
++export class StateBlock {
++  readonly kind = input.required<StateKind>();
++  readonly title = input('');
++  readonly message = input('');
++  readonly icon = input('inbox');
++  /** Nombre de lignes du squelette de chargement. */
++  readonly rows = input(5);
++  /** Affiche le bouton « Réessayer » en mode erreur. */
++  readonly retryable = input(true);
++
++  readonly retry = output<void>();
++
++  protected skeleton(): number[] {
++    return Array.from({ length: this.rows() }, (_, i) => i);
++  }
++}

@@ -1,0 +1,24 @@
+# Configuration non secrete du Dashboard (T-10, E3). Ce service n'a ni base ni Kafka : il lit les autres services
+# avec le jeton de l'utilisateur. Aucun secret ici.
+# Avec Eureka, les adresses sont les noms Eureka des services (resolus par le registre, repartition de charge).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: dashboard-service-config
+  namespace: aquaops
+  labels:
+    app.kubernetes.io/name: dashboard-service
+    app.kubernetes.io/part-of: aquaops
+data:
+  DASHBOARD_PORT: "8087"
+  # Doit rester inferieur a terminationGracePeriodSeconds - duree du preStop (voir deployment.yaml)
+  SHUTDOWN_TIMEOUT: "20s"
+  KEYCLOAK_ISSUER_URI: "http://keycloak:8180/realms/aquaops"
+  EUREKA_ENABLED: "true"
+  EUREKA_URL: "http://eureka:8761/eureka"
+  DASHBOARD_INCIDENTS_URL: "http://incidents-service"
+  DASHBOARD_DETECTION_URL: "http://detection-service"
+  DASHBOARD_TELEMETRY_URL: "http://telemetry-service"
+  DASHBOARD_ASSETS_URL: "http://assets-service"
+  DASHBOARD_SILENCE_SECONDS: "60"
+  JAVA_TOOL_OPTIONS: "-XX:MaxRAMPercentage=70.0"

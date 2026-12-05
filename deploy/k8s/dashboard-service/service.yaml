@@ -1,0 +1,16 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: dashboard-service
+  namespace: aquaops
+  labels:
+    app.kubernetes.io/name: dashboard-service
+    app.kubernetes.io/part-of: aquaops
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: dashboard-service
+  ports:
+    - name: http
+      port: 8087
+      targetPort: http

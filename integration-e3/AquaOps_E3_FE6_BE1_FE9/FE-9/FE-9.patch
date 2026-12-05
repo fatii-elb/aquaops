@@ -1,0 +1,1612 @@
+diff --git a/frontend/src/app/app.routes.ts b/frontend/src/app/app.routes.ts
+index 4155520..9a189a8 100644
+--- a/frontend/src/app/app.routes.ts
++++ b/frontend/src/app/app.routes.ts
+@@ -8,6 +8,7 @@ import { authGuard, roleGuard } from './core/auth.guard';
+ import { IncidentCenter } from './features/incidents/incident-center/incident-center';
+ import { AssetsPage } from './features/assets/assets-page/assets-page';
+ import { ComingSoon } from './features/placeholder/coming-soon';
++import { AnomaliesPage } from './features/anomalies/anomalies-page';
+ 
+ export const routes: Routes = [
+   { path: 'login', component: Login },
+@@ -15,6 +16,7 @@ export const routes: Routes = [
+   { path: 'incidents', component: IncidentCenter, canActivate: [authGuard] },
+   { path: 'incidents/:id', component: IncidentCenter, canActivate: [authGuard] },
+   { path: 'assets', component: AssetsPage, canActivate: [roleGuard('administrateur')] },
++  { path: 'alerts', component: AnomaliesPage, canActivate: [authGuard] },
+   // Pages d'attente (FE-6) : à remplacer par la page de leur responsable.
+   {
+     path: 'telemetry',
+diff --git a/frontend/src/app/core/layout/app-shell.alerts.spec.ts b/frontend/src/app/core/layout/app-shell.alerts.spec.ts
+new file mode 100644
+index 0000000..0809660
+--- /dev/null
++++ b/frontend/src/app/core/layout/app-shell.alerts.spec.ts
+@@ -0,0 +1,44 @@
++import { provideHttpClient } from '@angular/common/http';
++import { provideHttpClientTesting } from '@angular/common/http/testing';
++import { TestBed } from '@angular/core/testing';
++import { provideRouter } from '@angular/router';
++import { describe, expect, it } from 'vitest';
++import { AuthService } from '../auth.service';
++import { EVENT_SOURCE_FACTORY } from '../notification-stream';
++import { AppShell } from './app-shell';
++
++function render(count: number | null): HTMLElement {
++  TestBed.configureTestingModule({
++    imports: [AppShell],
++    providers: [
++      provideRouter([]),
++      provideHttpClient(),
++      provideHttpClientTesting(),
++      { provide: AuthService, useValue: { username: 'u', hasAnyRole: () => false, logout() {} } },
++      { provide: EVENT_SOURCE_FACTORY, useValue: () => ({ onopen: null, onerror: null, onmessage: null, close() {} }) },
++    ],
++  });
++  const fixture = TestBed.createComponent(AppShell);
++  fixture.componentRef.setInput('alertsCount', count);
++  fixture.detectChanges();
++  return fixture.nativeElement;
++}
++
++describe('AppShell : Alertes & Anomalies (FE-9)', () => {
++  it("l'entrée du menu est un lien vers /alerts", () => {
++    expect(render(null).querySelector('nav a[href="/alerts"]')).not.toBeNull();
++  });
++
++  it('affiche le nombre d’anomalies ouvertes', () => {
++    const badge = render(4).querySelector('[data-testid="alerts-count"]');
++    expect(badge?.textContent?.trim()).toBe('4');
++  });
++
++  it('n’affiche aucune pastille quand le compteur est nul ou absent', () => {
++    expect(render(0).querySelector('[data-testid="alerts-count"]')).toBeNull();
++  });
++
++  it('n’affiche aucune pastille sans compteur (pages qui ne le fournissent pas)', () => {
++    expect(render(null).querySelector('[data-testid="alerts-count"]')).toBeNull();
++  });
++});
+diff --git a/frontend/src/app/core/layout/app-shell.html b/frontend/src/app/core/layout/app-shell.html
+index 919b660..a4a8c72 100644
+--- a/frontend/src/app/core/layout/app-shell.html
++++ b/frontend/src/app/core/layout/app-shell.html
+@@ -31,6 +31,10 @@
+             >
+               <span class="material-symbols-outlined text-[20px]">{{ item.icon }}</span>
+               <span class="font-label-md text-label-md">{{ item.label }}</span>
++              @if (item.key === 'alerts' && alertsCount()) {
++                <span class="ml-auto flex h-5 min-w-5 items-center justify-center rounded-full bg-error px-1.5 font-label-sm text-[11px] font-bold text-on-error" data-testid="alerts-count"
++                  [attr.aria-label]="alertsCount() + ' anomalies ouvertes'">{{ alertsCount() }}</span>
++              }
+             </a>
+           } @else {
+             <div class="flex cursor-default items-center gap-space-md rounded-lg px-space-md py-space-sm text-on-surface-variant/70">
+diff --git a/frontend/src/app/core/layout/app-shell.ts b/frontend/src/app/core/layout/app-shell.ts
+index 5dd5b35..71d7092 100644
+--- a/frontend/src/app/core/layout/app-shell.ts
++++ b/frontend/src/app/core/layout/app-shell.ts
+@@ -27,6 +27,8 @@ export class AppShell {
+   readonly title = input('Supervision');
+   /** Entrée du menu mise en évidence. */
+   readonly active = input('incidents');
++  /** Nombre d'anomalies ouvertes, affiché sur l'entrée « Alertes & Anomalies » (rien si nul ou absent). */
++  readonly alertsCount = input<number | null>(null);
+ 
+   protected readonly userName = this.auth.username || 'Utilisateur';
+   protected readonly bellOpen = signal(false);
+@@ -35,7 +37,7 @@ export class AppShell {
+     { key: 'dashboard', icon: 'grid_view', label: 'Tableau de bord', link: '/dashboard' },
+     { key: 'assets', icon: 'hub', label: 'Réseau & Actifs', link: '/assets', roles: ['administrateur'] },
+     { key: 'telemetry', icon: 'sensors', label: 'Télémétrie & Capteurs', link: '/telemetry' },
+-    { key: 'alerts', icon: 'warning', label: 'Alertes & Anomalies' },
++    { key: 'alerts', icon: 'warning', label: 'Alertes & Anomalies', link: '/alerts' },
+     { key: 'incidents', icon: 'emergency', label: 'Incidents', link: '/incidents' },
+     { key: 'interventions', icon: 'engineering', label: 'Interventions' },
+     { key: 'reports', icon: 'analytics', label: 'Rapports & Analyses', link: '/reports' },
+diff --git a/frontend/src/app/features/anomalies/anomalies-page.html b/frontend/src/app/features/anomalies/anomalies-page.html
+new file mode 100644
+index 0000000..4857d2b
+--- /dev/null
++++ b/frontend/src/app/features/anomalies/anomalies-page.html
+@@ -0,0 +1,191 @@
++<app-shell title="Alertes &amp; Anomalies" active="alerts" [alertsCount]="openCount()">
++  <div class="flex flex-col gap-space-xl p-space-xl lg:p-space-2xl">
++
++    <!-- En-tête -->
++    <section class="flex flex-col justify-between gap-space-lg rounded-xl bg-surface-container-lowest p-space-xl shadow-sm lg:flex-row lg:items-center">
++      <div class="flex min-w-0 flex-col gap-space-2xs">
++        <span class="flex w-fit items-center gap-space-2xs rounded-full bg-primary-fixed px-space-sm py-space-2xs font-label-sm text-label-sm font-bold uppercase tracking-wider text-on-primary-fixed-variant">
++          <span class="material-symbols-outlined text-[14px]">warning</span>
++          Détection automatique
++        </span>
++        <h1 class="font-display-md text-display-md tracking-tight text-on-surface">Alertes &amp; Anomalies</h1>
++        <p class="max-w-3xl font-body-md text-body-md text-on-surface-variant">
++          Suivez les anomalies détectées sur le réseau : fuites probables, pompes en défaut et capteurs silencieux.
++        </p>
++      </div>
++      <div class="flex shrink-0 flex-col items-start gap-space-xs lg:items-end">
++        <button type="button" data-testid="refresh" (click)="reload()" [disabled]="refreshing()"
++          class="flex items-center gap-space-xs rounded-lg bg-surface-container-low px-space-md py-space-sm font-label-md text-label-md text-on-surface transition-colors hover:bg-surface-container disabled:opacity-60">
++          <span class="material-symbols-outlined text-[18px] {{ refreshing() ? 'animate-spin' : '' }}">refresh</span>
++          Actualiser
++        </button>
++        <p class="font-label-sm text-label-sm text-secondary" data-testid="last-updated" aria-live="off">
++          Actualisation automatique toutes les {{ refreshSeconds }} s
++          @if (lastUpdated(); as updated) {
++            · dernière mise à jour {{ time(updated) }}
++          }
++        </p>
++      </div>
++    </section>
++
++    <!-- Indicateurs -->
++    <section class="grid grid-cols-1 gap-space-lg sm:grid-cols-3" aria-label="Indicateurs">
++      <article class="flex flex-col gap-space-sm rounded-xl bg-surface-container-lowest p-space-xl shadow-sm">
++        <span class="font-label-sm text-label-sm font-bold uppercase tracking-widest text-secondary">Anomalies ouvertes</span>
++        @if (openCount() !== null) {
++          <span class="font-metric-value text-metric-value {{ openCount() ? 'text-error' : 'text-on-surface' }}" data-testid="kpi-open">{{ openCount() }}</span>
++        } @else {
++          <span class="h-[30px] w-12 animate-pulse rounded-md bg-surface-container-high" aria-hidden="true"></span>
++        }
++      </article>
++      <article class="flex flex-col gap-space-sm rounded-xl bg-surface-container-lowest p-space-xl shadow-sm">
++        <span class="font-label-sm text-label-sm font-bold uppercase tracking-widest text-secondary">Résultats (filtres appliqués)</span>
++        @if (data(); as page) {
++          <span class="font-metric-value text-metric-value text-on-surface" data-testid="kpi-total">{{ page.totalElements }}</span>
++        } @else {
++          <span class="h-[30px] w-12 animate-pulse rounded-md bg-surface-container-high" aria-hidden="true"></span>
++        }
++      </article>
++      <article class="flex flex-col gap-space-sm rounded-xl bg-surface-container-lowest p-space-xl shadow-sm">
++        <span class="font-label-sm text-label-sm font-bold uppercase tracking-widest text-secondary">Incidents liés (page affichée)</span>
++        <span class="font-metric-value text-metric-value text-on-surface" data-testid="kpi-linked">{{ linkedCount() }}</span>
++      </article>
++    </section>
++
++    <!-- Liste -->
++    <section class="flex flex-col overflow-hidden rounded-xl bg-surface-container-lowest shadow-sm">
++      <div class="flex flex-wrap items-end gap-space-sm px-space-xl pt-space-xl">
++        <label class="relative min-w-56 flex-1">
++          <span class="sr-only">Rechercher</span>
++          <span class="material-symbols-outlined pointer-events-none absolute left-space-md top-1/2 -translate-y-1/2 text-[18px] text-secondary">search</span>
++          <input type="search" data-testid="search" [value]="search()" (input)="setSearch($any($event.target).value)"
++            placeholder="Rechercher dans la page : type, zone, capteur…"
++            class="w-full rounded-lg bg-surface-container-low py-space-sm pl-10 pr-space-md font-body-md text-body-md text-on-surface outline-none placeholder:text-secondary/70 focus:ring-1 focus:ring-primary" />
++        </label>
++        <select data-testid="filter-zone" aria-label="Filtrer par zone" (change)="setZone($any($event.target).value)"
++          class="rounded-lg bg-surface-container-low px-space-md py-space-sm font-body-md text-body-md text-on-surface outline-none focus:ring-1 focus:ring-primary">
++          <option value="" [selected]="query().zoneId === null">Toutes les zones</option>
++          @for (z of ctx.zones(); track z.id) {
++            <option [value]="z.id" [selected]="query().zoneId === z.id">{{ z.name }}</option>
++          }
++        </select>
++        <select data-testid="filter-type" aria-label="Filtrer par type" (change)="setType($any($event.target).value)"
++          class="rounded-lg bg-surface-container-low px-space-md py-space-sm font-body-md text-body-md text-on-surface outline-none focus:ring-1 focus:ring-primary">
++          <option value="" [selected]="!query().type">Tous les types</option>
++          @for (t of types; track t) {
++            <option [value]="t" [selected]="query().type === t">{{ typeLabel(t) }}</option>
++          }
++        </select>
++        <select data-testid="filter-status" aria-label="Filtrer par statut" (change)="setStatus($any($event.target).value)"
++          class="rounded-lg bg-surface-container-low px-space-md py-space-sm font-body-md text-body-md text-on-surface outline-none focus:ring-1 focus:ring-primary">
++          <option value="" [selected]="!query().status">Tous les statuts</option>
++          <option value="OPEN" [selected]="query().status === 'OPEN'">Ouvertes</option>
++          <option value="RESOLVED" [selected]="query().status === 'RESOLVED'">Résolues</option>
++        </select>
++        <label class="flex flex-col gap-space-2xs font-label-sm text-label-sm text-secondary">Du
++          <input type="datetime-local" data-testid="filter-from" [value]="toLocalInput(query().from)" (change)="setFrom($any($event.target).value)"
++            class="rounded-lg bg-surface-container-low px-space-sm py-space-xs font-label-md text-label-md text-on-surface outline-none focus:ring-1 focus:ring-primary" />
++        </label>
++        <label class="flex flex-col gap-space-2xs font-label-sm text-label-sm text-secondary">Au
++          <input type="datetime-local" data-testid="filter-to" [value]="toLocalInput(query().to)" (change)="setTo($any($event.target).value)"
++            class="rounded-lg bg-surface-container-low px-space-sm py-space-xs font-label-md text-label-md text-on-surface outline-none focus:ring-1 focus:ring-primary" />
++        </label>
++        @if (filtersActive()) {
++          <button type="button" data-testid="reset-filters" (click)="resetFilters()"
++            class="flex items-center gap-space-xs rounded-lg px-space-md py-space-sm font-label-md text-label-md text-primary transition-colors hover:bg-primary-fixed">
++            <span class="material-symbols-outlined text-[18px]">filter_alt_off</span>Réinitialiser
++          </button>
++        }
++      </div>
++      <p class="px-space-xl pt-space-xs font-label-sm text-label-sm text-secondary">
++        Les filtres, le tri et la pagination sont appliqués par le serveur ; la recherche rapide porte sur la page affichée.
++      </p>
++
++      <div class="mt-space-lg">
++        @if (error(); as err) {
++          <app-state-block kind="error" [message]="err.message" [retryable]="err.retryable" (retry)="reload()" />
++        }
++
++        @if (!data()) {
++          @if (!error()) {
++            <app-state-block kind="loading" />
++          }
++        } @else if (data()!.totalElements === 0) {
++          <app-state-block kind="empty" icon="verified"
++            [title]="filtersActive() ? 'Aucun résultat' : 'Aucune anomalie détectée'"
++            [message]="filtersActive() ? 'Aucune anomalie ne correspond aux filtres.' : 'Le réseau ne présente aucune anomalie pour le moment.'">
++            @if (filtersActive()) {
++              <button type="button" (click)="resetFilters()" class="font-label-md text-label-md text-primary hover:underline">Réinitialiser les filtres</button>
++            }
++          </app-state-block>
++        } @else {
++          <div class="overflow-x-auto">
++            <table class="w-full border-collapse text-left" aria-label="Anomalies détectées">
++              <thead class="bg-surface-container-low">
++                <tr>
++                  @for (col of [
++                    { f: 'detectedAt', l: 'Détection' },
++                    { f: 'type', l: 'Type' },
++                    { f: 'zoneId', l: 'Zone' }
++                  ]; track col.f) {
++                    <th scope="col" [attr.aria-sort]="ariaSort($any(col.f))" class="whitespace-nowrap px-space-xl py-space-md">
++                      <button type="button" [attr.data-sort]="col.f" (click)="toggleSort($any(col.f))"
++                        class="inline-flex items-center gap-space-2xs font-label-sm text-label-sm font-bold uppercase tracking-wider text-secondary transition-colors hover:text-primary">
++                        {{ col.l }}
++                        <span class="material-symbols-outlined text-[16px] {{ ariaSort($any(col.f)) === 'none' ? 'opacity-40' : 'text-primary' }}">{{ sortIcon($any(col.f)) }}</span>
++                      </button>
++                    </th>
++                  }
++                  <th scope="col" class="whitespace-nowrap px-space-xl py-space-md font-label-sm text-label-sm font-bold uppercase tracking-wider text-secondary">Capteur</th>
++                  <th scope="col" class="whitespace-nowrap px-space-xl py-space-md font-label-sm text-label-sm font-bold uppercase tracking-wider text-secondary">Gravité</th>
++                  <th scope="col" [attr.aria-sort]="ariaSort('status')" class="whitespace-nowrap px-space-xl py-space-md">
++                    <button type="button" data-sort="status" (click)="toggleSort('status')"
++                      class="inline-flex items-center gap-space-2xs font-label-sm text-label-sm font-bold uppercase tracking-wider text-secondary transition-colors hover:text-primary">
++                      Statut
++                      <span class="material-symbols-outlined text-[16px] {{ ariaSort('status') === 'none' ? 'opacity-40' : 'text-primary' }}">{{ sortIcon('status') }}</span>
++                    </button>
++                  </th>
++                  <th scope="col" class="whitespace-nowrap px-space-xl py-space-md font-label-sm text-label-sm font-bold uppercase tracking-wider text-secondary">Incident</th>
++                </tr>
++              </thead>
++              <tbody>
++                @for (a of rows(); track a.id) {
++                  <tr data-testid="anomaly-row" [attr.data-id]="a.id" tabindex="0" (click)="open(a)" (keydown.enter)="open(a)"
++                    class="cursor-pointer border-t border-outline-variant/30 transition-colors hover:bg-surface-container-low focus-visible:bg-surface-container-low focus-visible:outline-none">
++                    <td class="whitespace-nowrap px-space-xl py-space-md font-mono-telemetry text-mono-telemetry text-on-surface-variant">{{ date(a.detectedAt) }}</td>
++                    <td class="px-space-xl py-space-md font-label-md text-label-md font-semibold text-on-surface">{{ typeLabel(a.type) }}</td>
++                    <td class="px-space-xl py-space-md font-body-md text-body-md text-on-surface-variant">{{ ctx.zoneName(a.zoneId) }}</td>
++                    <td class="px-space-xl py-space-md font-body-md text-body-md text-on-surface-variant">{{ ctx.sensorName(a.sensorId) }}</td>
++                    <td class="px-space-xl py-space-md"><app-severity-badge [severity]="a.severity" /></td>
++                    <td class="px-space-xl py-space-md"><app-status-badge [status]="a.status" /></td>
++                    <td class="px-space-xl py-space-md">
++                      @if (incidentOf(a); as inc) {
++                        <a [routerLink]="['/incidents', inc.id]" (click)="$event.stopPropagation()" data-testid="incident-link"
++                          class="font-label-md text-label-md font-semibold text-primary hover:underline">Incident n° {{ inc.id }}</a>
++                      } @else {
++                        <span class="text-secondary">—</span>
++                      }
++                    </td>
++                  </tr>
++                } @empty {
++                  <tr>
++                    <td colspan="7" class="px-space-xl py-space-xl text-center font-body-md text-body-md text-on-surface-variant" data-testid="no-search-results">
++                      Aucune anomalie de cette page ne correspond à la recherche.
++                    </td>
++                  </tr>
++                }
++              </tbody>
++            </table>
++          </div>
++          <app-pagination [page]="data()!.page" [size]="data()!.size" [total]="data()!.totalElements"
++            (pageChange)="setPage($event)" (sizeChange)="setSize($event)" />
++        }
++      </div>
++    </section>
++  </div>
++</app-shell>
++
++@if (detail(); as anomaly) {
++  <app-anomaly-detail [anomaly]="anomaly" [zoneName]="ctx.zoneName(anomaly.zoneId)" [sensorName]="ctx.sensorName(anomaly.sensorId)"
++    [incident]="incidentOf(anomaly)" (closed)="close()" />
++}
+diff --git a/frontend/src/app/features/anomalies/anomalies-page.spec.ts b/frontend/src/app/features/anomalies/anomalies-page.spec.ts
+new file mode 100644
+index 0000000..123887c
+--- /dev/null
++++ b/frontend/src/app/features/anomalies/anomalies-page.spec.ts
+@@ -0,0 +1,311 @@
++import { provideHttpClient } from '@angular/common/http';
++import { HttpTestingController, TestRequest, provideHttpClientTesting } from '@angular/common/http/testing';
++import { ComponentFixture, TestBed } from '@angular/core/testing';
++import { provideRouter } from '@angular/router';
++import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
++import { AuthService } from '../../core/auth.service';
++import { EVENT_SOURCE_FACTORY } from '../../core/notification-stream';
++import { Incident } from '../incidents/incident.model';
++import { AnomaliesPage } from './anomalies-page';
++import { Anomaly, AnomalyPage } from './anomaly.model';
++
++const A1: Anomaly = {
++  id: 'a1', type: 'LEAK_SUSPECTED', zoneId: 1, sensorId: 12, severity: 'CRITICAL', status: 'OPEN',
++  measuredAt: '2026-11-14T10:00:10Z', detectedAt: '2026-11-14T10:00:12Z', resolvedAt: null,
++};
++const A2: Anomaly = {
++  id: 'a2', type: 'PUMP_FAULT', zoneId: 2, sensorId: 5, severity: 'HIGH', status: 'RESOLVED',
++  measuredAt: '2026-11-14T09:00:00Z', detectedAt: '2026-11-14T09:00:01Z', resolvedAt: '2026-11-14T09:05:00Z',
++};
++const INCIDENT = { id: 7, anomalyId: 'a1', zoneId: 1, sensorId: '12', type: 'LEAK_SUSPECTED', status: 'OPEN', priority: 'CRITICAL', description: null, assignee: null, measuredAt: null, createdAt: '', updatedAt: '' } as Incident;
++const ZONES = [{ id: 1, name: 'Zone Nord' }, { id: 2, name: 'Zone Sud' }];
++const SENSORS = [{ id: 12, name: 'Pression P-12' }, { id: 5, name: 'Pompe P-5' }];
++
++const page = (content: Anomaly[], total = content.length, p = 0): AnomalyPage => ({
++  content, page: p, size: 20, totalElements: total, totalPages: Math.max(1, Math.ceil(total / 20)),
++});
++
++type Fail = { fail: number };
++interface Replies {
++  main?: AnomalyPage | Fail;
++  open?: number;
++  incidents?: Incident[] | Fail;
++  zones?: unknown[] | Fail;
++  sensors?: unknown[] | Fail;
++}
++
++describe('AnomaliesPage', () => {
++  let http: HttpTestingController;
++  let fixture: ComponentFixture<AnomaliesPage>;
++  let el: HTMLElement;
++
++  beforeEach(() => {
++    TestBed.configureTestingModule({
++      imports: [AnomaliesPage],
++      providers: [
++        provideRouter([]),
++        provideHttpClient(),
++        provideHttpClientTesting(),
++        { provide: AuthService, useValue: { username: 'u', hasAnyRole: () => false, logout() {} } },
++        { provide: EVENT_SOURCE_FACTORY, useValue: () => ({ onopen: null, onerror: null, onmessage: null, close() {} }) },
++      ],
++    });
++    http = TestBed.inject(HttpTestingController);
++  });
++  afterEach(() => vi.useRealTimers());
++
++  function start(): void {
++    fixture = TestBed.createComponent(AnomaliesPage);
++    el = fixture.nativeElement;
++    fixture.detectChanges();
++  }
++
++  const flushWith = (req: TestRequest, body: unknown) =>
++    body && typeof body === 'object' && 'fail' in body
++      ? req.flush({}, { status: (body as Fail).fail, statusText: 'erreur' })
++      : req.flush(body);
++
++  /** Répond à toutes les requêtes en attente (liste, compteur, incidents, zones, capteurs). */
++  function respond(r: Replies = {}): void {
++    for (const req of http.match(() => true)) {
++      const url = req.request.url;
++      if (url === '/api/detection/anomalies') {
++        const isCount = req.request.params.get('size') === '1';
++        flushWith(req, isCount ? page([], r.open ?? 3, 0) : (r.main ?? page([A1, A2], 2)));
++      } else if (url === '/api/incidents') {
++        flushWith(req, r.incidents ?? [INCIDENT]);
++      } else if (url === '/api/assets/zones') {
++        flushWith(req, r.zones ?? ZONES);
++      } else if (url === '/api/assets/sensors') {
++        flushWith(req, r.sensors ?? SENSORS);
++      }
++    }
++    fixture.detectChanges();
++  }
++
++  const q = <T extends Element = HTMLElement>(sel: string) => el.querySelector<T>(sel);
++  const rows = () => el.querySelectorAll('[data-testid="anomaly-row"]');
++  const row = (id: string) => q(`[data-testid="anomaly-row"][data-id="${id}"]`)!;
++  const mainRequests = () => http.match((r) => r.url === '/api/detection/anomalies' && r.params.get('size') !== '1');
++
++  /* ---------------- contenu ---------------- */
++
++  it('affiche chaque anomalie avec type, zone, capteur, gravité, statut et incident associé', () => {
++    start();
++    respond();
++    expect(rows().length).toBe(2);
++    const first = row('a1').textContent!;
++    for (const expected of ['Fuite probable', 'Zone Nord', 'Pression P-12', 'Critique', 'Ouverte', 'Incident n° 7']) {
++      expect(first).toContain(expected);
++    }
++    expect(row('a2').textContent).toContain('Pompe en défaut');
++    expect(row('a2').querySelector('[data-testid="incident-link"]')).toBeNull();
++  });
++
++  it('affiche le compteur d’anomalies ouvertes, dans la page et dans le menu', () => {
++    start();
++    respond({ open: 3 });
++    expect(q('[data-testid="kpi-open"]')!.textContent!.trim()).toBe('3');
++    expect(q('[data-testid="alerts-count"]')!.textContent!.trim()).toBe('3');
++    expect(q('[data-testid="kpi-total"]')!.textContent!.trim()).toBe('2');
++    expect(q('[data-testid="kpi-linked"]')!.textContent!.trim()).toBe('1');
++  });
++
++  it('affiche un squelette de chargement avant la réponse', () => {
++    start();
++    expect(q('[data-testid="state-loading"]')).not.toBeNull();
++    respond();
++    expect(q('[data-testid="state-loading"]')).toBeNull();
++  });
++
++  it('affiche un état vide quand il n’y a aucune anomalie', () => {
++    start();
++    respond({ main: page([]), open: 0 });
++    expect(q('[data-testid="state-empty"]')!.textContent).toContain('Aucune anomalie détectée');
++    expect(q('[data-testid="alerts-count"]')).toBeNull();
++  });
++
++  /* ---------------- erreurs ---------------- */
++
++  it('affiche l’erreur serveur et recharge au clic sur Réessayer', () => {
++    start();
++    respond({ main: { fail: 503 } });
++    expect(q('[data-testid="state-error"]')!.textContent).toContain('Le service a rencontré une erreur');
++    expect(rows().length).toBe(0);
++
++    q('[data-testid="state-retry"]')!.click();
++    respond();
++    expect(q('[data-testid="state-error"]')).toBeNull();
++    expect(rows().length).toBe(2);
++  });
++
++  it('un refus 403 est expliqué, sans bouton Réessayer', () => {
++    start();
++    respond({ main: { fail: 403 } });
++    expect(q('[data-testid="state-error"]')!.textContent).toContain('rôle');
++    expect(q('[data-testid="state-retry"]')).toBeNull();
++  });
++
++  it('la liste reste affichée quand le service des incidents est en panne', () => {
++    start();
++    respond({ incidents: { fail: 503 } });
++    expect(rows().length).toBe(2);
++    expect(q('[data-testid="incident-link"]')).toBeNull();
++  });
++
++  it('retombe sur les identifiants quand les noms de zone et de capteur sont indisponibles', () => {
++    start();
++    respond({ zones: { fail: 500 }, sensors: { fail: 500 } });
++    expect(row('a1').textContent).toContain('Zone 1');
++    expect(row('a1').textContent).toContain('Capteur 12');
++  });
++
++  /* ---------------- filtres, tri, pagination ---------------- */
++
++  it('filtre par statut côté serveur et revient à la première page', () => {
++    start();
++    respond();
++    const select = q<HTMLSelectElement>('[data-testid="filter-status"]')!;
++    select.selectedIndex = 1; // Ouvertes
++    select.dispatchEvent(new Event('change'));
++    const [req] = mainRequests();
++    expect(req.request.params.get('status')).toBe('OPEN');
++    expect(req.request.params.get('page')).toBe('0');
++    req.flush(page([A1]));
++    respond();
++    expect(rows().length).toBe(1);
++  });
++
++  it('filtre par zone, type et période', () => {
++    start();
++    respond();
++    const zone = q<HTMLSelectElement>('[data-testid="filter-zone"]')!;
++    zone.selectedIndex = 2; // Zone Sud
++    zone.dispatchEvent(new Event('change'));
++    expect(mainRequests()[0].request.params.get('zoneId')).toBe('2');
++    respond();
++
++    const type = q<HTMLSelectElement>('[data-testid="filter-type"]')!;
++    type.selectedIndex = 3; // Pompe en défaut
++    type.dispatchEvent(new Event('change'));
++    const typed = mainRequests()[0];
++    expect(typed.request.params.get('type')).toBe('PUMP_FAULT');
++    expect(typed.request.params.get('zoneId')).toBe('2');
++    respond();
++
++    const from = q<HTMLInputElement>('[data-testid="filter-from"]')!;
++    from.value = '2026-11-14T10:00';
++    from.dispatchEvent(new Event('change'));
++    expect(mainRequests()[0].request.params.get('from')).toBe(new Date('2026-11-14T10:00').toISOString());
++  });
++
++  it('trie côté serveur au clic sur un en-tête', () => {
++    start();
++    respond();
++    q('[data-sort="zoneId"]')!.click();
++    expect(mainRequests()[0].request.params.get('sort')).toBe('zoneId,asc');
++    respond();
++    q('[data-sort="zoneId"]')!.click();
++    expect(mainRequests()[0].request.params.get('sort')).toBe('zoneId,desc');
++  });
++
++  it('pagine côté serveur', () => {
++    start();
++    respond({ main: page([A1, A2], 45) });
++    expect(q('[data-testid="pagination-info"]')!.textContent).toContain('1–20 sur 45');
++    q('[data-testid="pagination-next"]')!.click();
++    expect(mainRequests()[0].request.params.get('page')).toBe('1');
++  });
++
++  it('la recherche rapide filtre la page affichée sans nouvelle requête', () => {
++    start();
++    respond();
++    const input = q<HTMLInputElement>('[data-testid="search"]')!;
++    input.value = 'pompe';
++    input.dispatchEvent(new Event('input'));
++    fixture.detectChanges();
++    expect(rows().length).toBe(1);
++    http.expectNone(() => true);
++    input.value = 'zzz';
++    input.dispatchEvent(new Event('input'));
++    fixture.detectChanges();
++    expect(q('[data-testid="no-search-results"]')).not.toBeNull();
++  });
++
++  it('réinitialise les filtres', () => {
++    start();
++    respond();
++    const select = q<HTMLSelectElement>('[data-testid="filter-status"]')!;
++    select.selectedIndex = 2;
++    select.dispatchEvent(new Event('change'));
++    respond();
++    q('[data-testid="reset-filters"]')!.click();
++    expect(mainRequests()[0].request.params.has('status')).toBe(false);
++  });
++
++  /* ---------------- rafraîchissement automatique ---------------- */
++
++  it('recharge la liste toutes les 10 secondes, puis s’arrête à la fermeture de la page', () => {
++    vi.useFakeTimers();
++    start();
++    respond();
++    expect(mainRequests().length).toBe(0);
++
++    vi.advanceTimersByTime(9_000);
++    expect(mainRequests().length).toBe(0);
++    vi.advanceTimersByTime(1_000);
++    const first = mainRequests();
++    expect(first.length).toBe(1);
++    respond({ main: page([A1]) });
++    expect(rows().length).toBe(1);
++
++    vi.advanceTimersByTime(10_000);
++    expect(mainRequests().length).toBe(1);
++    respond();
++
++    fixture.destroy();
++    vi.advanceTimersByTime(30_000);
++    http.expectNone(() => true);
++  });
++
++  /* ---------------- fiche détaillée ---------------- */
++
++  it('ouvre la fiche d’une anomalie avec ses délais et son incident, puis la ferme avec Échap', () => {
++    start();
++    respond();
++    row('a1').dispatchEvent(new Event('click'));
++    fixture.detectChanges();
++    const detail = q('[data-testid="anomaly-detail"]')!;
++    expect(detail).not.toBeNull();
++    expect(q('[data-testid="detail-zone"]')!.textContent).toContain('Zone Nord');
++    expect(q('[data-testid="detail-sensor"]')!.textContent).toContain('Pression P-12');
++    expect(q('[data-testid="detail-delay"]')!.textContent).toContain('2 s');
++    expect(q('[data-testid="detail-incident"]')!.textContent).toContain('Incident n° 7');
++
++    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
++    fixture.detectChanges();
++    expect(q('[data-testid="anomaly-detail"]')).toBeNull();
++  });
++
++  it('indique l’absence d’incident associé', () => {
++    start();
++    respond();
++    row('a2').dispatchEvent(new Event('click'));
++    fixture.detectChanges();
++    expect(q('[data-testid="detail-no-incident"]')).not.toBeNull();
++    expect(q('[data-testid="anomaly-detail"]')!.textContent).toContain('Durée de l\'anomalie');
++  });
++
++  it('la fiche ouverte se met à jour au rafraîchissement', () => {
++    vi.useFakeTimers();
++    start();
++    respond();
++    row('a1').dispatchEvent(new Event('click'));
++    fixture.detectChanges();
++    expect(q('[data-testid="anomaly-detail"]')!.textContent).toContain('Ouverte');
++
++    vi.advanceTimersByTime(10_000);
++    respond({ main: page([{ ...A1, status: 'RESOLVED', resolvedAt: '2026-11-14T10:05:00Z' }, A2]) });
++    expect(q('[data-testid="anomaly-detail"]')!.textContent).toContain('Résolue');
++  });
++});
+diff --git a/frontend/src/app/features/anomalies/anomalies-page.ts b/frontend/src/app/features/anomalies/anomalies-page.ts
+new file mode 100644
+index 0000000..f7ecf93
+--- /dev/null
++++ b/frontend/src/app/features/anomalies/anomalies-page.ts
+@@ -0,0 +1,215 @@
++import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
++import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
++import { RouterLink } from '@angular/router';
++import { Subject, catchError, forkJoin, map, merge, of, switchMap, tap } from 'rxjs';
++import { AppShell } from '../../core/layout/app-shell';
++import { SeverityBadge } from '../../shared/badges/severity-badge';
++import { StatusBadge } from '../../shared/badges/status-badge';
++import { AnomalyStatus } from '../../shared/badges/badge-labels';
++import { HttpErrorInfo, describeHttpError } from '../../shared/http-errors';
++import { Pagination } from '../../shared/pagination/pagination';
++import { StateBlock } from '../../shared/state-block/state-block';
++import { pollEvery } from '../../shared/polling';
++import { Incident } from '../incidents/incident.model';
++import { AnomalyDataSource } from './anomaly-data-source';
++import { ANOMALY_DATA_SOURCE_CONFIG } from './anomaly-data-source.config';
++import { AnomalyContext } from './anomaly-context';
++import { AnomalyDetail } from './anomaly-detail/anomaly-detail';
++import { ApiAnomalyDataSource } from './api-anomaly-data-source';
++import { MockAnomalyDataSource } from './mock-anomaly-data-source';
++import {
++  ANOMALY_TYPES,
++  Anomaly,
++  AnomalyPage,
++  AnomalyQuery,
++  DEFAULT_QUERY,
++  SortField,
++  typeLabel,
++} from './anomaly.model';
++import { fromLocalInput, incidentsByAnomaly, matchesSearch, nextSort, toLocalInput } from './anomaly-rules';
++
++/** Requête du compteur « anomalies ouvertes » : une seule ligne suffit, on lit totalElements. */
++const OPEN_COUNT_QUERY: AnomalyQuery = { ...DEFAULT_QUERY, status: 'OPEN', size: 1 };
++
++/**
++ * Page « Alertes & Anomalies » (FE-9) : liste des anomalies détectées, filtres, tri, pagination,
++ * fiche détaillée et rafraîchissement automatique toutes les 10 secondes.
++ */
++@Component({
++  selector: 'app-anomalies-page',
++  imports: [AppShell, RouterLink, StateBlock, Pagination, SeverityBadge, StatusBadge, AnomalyDetail],
++  providers: [
++    {
++      provide: AnomalyDataSource,
++      useClass: ANOMALY_DATA_SOURCE_CONFIG.mode === 'mock' ? MockAnomalyDataSource : ApiAnomalyDataSource,
++    },
++  ],
++  templateUrl: './anomalies-page.html',
++})
++export class AnomaliesPage implements OnInit {
++  private source = inject(AnomalyDataSource);
++  private destroyRef = inject(DestroyRef);
++  protected ctx = inject(AnomalyContext);
++
++  protected readonly refreshSeconds = ANOMALY_DATA_SOURCE_CONFIG.refreshMs / 1000;
++  protected readonly types = ANOMALY_TYPES;
++  protected readonly typeLabel = typeLabel;
++  protected readonly toLocalInput = toLocalInput;
++
++  protected readonly query = signal<AnomalyQuery>({ ...DEFAULT_QUERY, size: ANOMALY_DATA_SOURCE_CONFIG.defaultPageSize });
++  protected readonly search = signal('');
++  protected readonly data = signal<AnomalyPage | null>(null);
++  protected readonly error = signal<HttpErrorInfo | null>(null);
++  protected readonly refreshing = signal(false);
++  protected readonly lastUpdated = signal<Date | null>(null);
++  protected readonly openCount = signal<number | null>(null);
++  protected readonly incidents = signal<Map<string, Incident>>(new Map());
++  protected readonly selected = signal<Anomaly | null>(null);
++
++  private readonly refresh$ = new Subject<void>();
++
++  /** Lignes affichées : la page reçue, restreinte par la recherche rapide. */
++  protected readonly rows = computed(() => {
++    const page = this.data();
++    return page ? page.content.filter((a) => matchesSearch(a, this.search(), this.ctx)) : [];
++  });
++
++  /** La fiche suit les mises à jour : on prend la version la plus récente de l'anomalie quand elle est encore listée. */
++  protected readonly detail = computed(() => {
++    const current = this.selected();
++    return current ? (this.data()?.content.find((a) => a.id === current.id) ?? current) : null;
++  });
++
++  /** Nombre d'anomalies de la page qui ont déjà donné lieu à un incident. */
++  protected readonly linkedCount = computed(() => {
++    const byAnomaly = this.incidents();
++    return this.data()?.content.filter((a) => byAnomaly.has(a.id)).length ?? 0;
++  });
++
++  protected readonly filtersActive = computed(() => {
++    const q = this.query();
++    return q.zoneId !== null || !!q.type || !!q.status || !!q.from || !!q.to || this.search().trim() !== '';
++  });
++
++  ngOnInit(): void {
++    this.ctx.loadNames();
++    merge(pollEvery(ANOMALY_DATA_SOURCE_CONFIG.refreshMs), this.refresh$)
++      .pipe(
++        tap(() => this.refreshing.set(true)),
++        // switchMap annule la requête en cours : jamais deux chargements qui se chevauchent.
++        switchMap(() => this.fetch()),
++        takeUntilDestroyed(this.destroyRef),
++      )
++      .subscribe();
++  }
++
++  private fetch() {
++    return forkJoin({
++      page: this.source.list(this.query()).pipe(
++        map((page) => ({ page, error: null as HttpErrorInfo | null })),
++        catchError((err: unknown) => of({ page: null as AnomalyPage | null, error: describeHttpError(err, 'les anomalies') })),
++      ),
++      open: this.source.list(OPEN_COUNT_QUERY).pipe(
++        map((p) => p.totalElements as number | null),
++        catchError(() => of(null as number | null)),
++      ),
++      incidents: this.ctx.incidents$(),
++    }).pipe(
++      tap(({ page, open, incidents }) => {
++        this.refreshing.set(false);
++        this.error.set(page.error);
++        if (page.page) {
++          this.data.set(page.page);
++          this.lastUpdated.set(new Date());
++        }
++        if (open !== null) {
++          this.openCount.set(open);
++        }
++        this.incidents.set(incidentsByAnomaly(incidents));
++      }),
++    );
++  }
++
++  /* ---- actions ---- */
++
++  protected reload(): void {
++    this.refresh$.next();
++  }
++
++  private patch(patch: Partial<AnomalyQuery>): void {
++    this.query.update((q) => ({ ...q, page: 0, ...patch }));
++    this.reload();
++  }
++
++  protected setZone(value: string): void {
++    this.patch({ zoneId: value === '' ? null : Number(value) });
++  }
++
++  protected setType(value: string): void {
++    this.patch({ type: value === '' ? null : value });
++  }
++
++  protected setStatus(value: string): void {
++    this.patch({ status: value === '' ? null : (value as AnomalyStatus) });
++  }
++
++  protected setFrom(value: string): void {
++    this.patch({ from: fromLocalInput(value) });
++  }
++
++  protected setTo(value: string): void {
++    this.patch({ to: fromLocalInput(value) });
++  }
++
++  protected setSearch(value: string): void {
++    this.search.set(value);
++  }
++
++  protected resetFilters(): void {
++    this.search.set('');
++    this.patch({ zoneId: null, type: null, status: null, from: null, to: null });
++  }
++
++  protected toggleSort(field: SortField): void {
++    this.patch({ sort: nextSort(this.query().sort, field) });
++  }
++
++  protected setPage(page: number): void {
++    this.query.update((q) => ({ ...q, page }));
++    this.reload();
++  }
++
++  protected setSize(size: number): void {
++    this.patch({ size });
++  }
++
++  protected open(anomaly: Anomaly): void {
++    this.selected.set(anomaly);
++  }
++
++  protected close(): void {
++    this.selected.set(null);
++  }
++
++  protected incidentOf(anomaly: Anomaly): Incident | null {
++    return this.incidents().get(anomaly.id) ?? null;
++  }
++
++  protected date(iso: string): string {
++    return new Date(iso).toLocaleString('fr-FR');
++  }
++
++  protected time(date: Date): string {
++    return date.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
++  }
++
++  protected ariaSort(field: SortField): 'ascending' | 'descending' | 'none' {
++    const s = this.query().sort;
++    return s.field !== field ? 'none' : s.direction === 'asc' ? 'ascending' : 'descending';
++  }
++
++  protected sortIcon(field: SortField): string {
++    const s = this.query().sort;
++    return s.field !== field ? 'unfold_more' : s.direction === 'asc' ? 'arrow_upward' : 'arrow_downward';
++  }
++}
+diff --git a/frontend/src/app/features/anomalies/anomaly-context.spec.ts b/frontend/src/app/features/anomalies/anomaly-context.spec.ts
+new file mode 100644
+index 0000000..5a00ce5
+--- /dev/null
++++ b/frontend/src/app/features/anomalies/anomaly-context.spec.ts
+@@ -0,0 +1,41 @@
++import { provideHttpClient } from '@angular/common/http';
++import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
++import { TestBed } from '@angular/core/testing';
++import { beforeEach, describe, expect, it } from 'vitest';
++import { AnomalyContext } from './anomaly-context';
++
++describe('AnomalyContext', () => {
++  let ctx: AnomalyContext;
++  let http: HttpTestingController;
++
++  beforeEach(() => {
++    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
++    ctx = TestBed.inject(AnomalyContext);
++    http = TestBed.inject(HttpTestingController);
++  });
++
++  it('charge les noms une seule fois et les met à disposition', () => {
++    ctx.loadNames();
++    ctx.loadNames();
++    http.expectOne('/api/assets/zones').flush([{ id: 1, name: 'Zone Nord' }]);
++    http.expectOne('/api/assets/sensors').flush([{ id: 4, name: 'Pression P-4' }]);
++    expect(ctx.zoneName(1)).toBe('Zone Nord');
++    expect(ctx.sensorName(4)).toBe('Pression P-4');
++  });
++
++  it('retombe sur les identifiants quand les noms sont inconnus ou absents', () => {
++    ctx.loadNames();
++    http.expectOne('/api/assets/zones').error(new ProgressEvent('error'));
++    http.expectOne('/api/assets/sensors').flush({}, { status: 500, statusText: 'Server Error' });
++    expect(ctx.zoneName(3)).toBe('Zone 3');
++    expect(ctx.sensorName(9)).toBe('Capteur 9');
++    expect(ctx.sensorName(null)).toBe('—');
++  });
++
++  it('une panne du service des incidents ne bloque rien : liste vide', () => {
++    let result: unknown[] | undefined;
++    ctx.incidents$().subscribe((i) => (result = i));
++    http.expectOne('/api/incidents').flush({}, { status: 503, statusText: 'Unavailable' });
++    expect(result).toEqual([]);
++  });
++});
+diff --git a/frontend/src/app/features/anomalies/anomaly-context.ts b/frontend/src/app/features/anomalies/anomaly-context.ts
+new file mode 100644
+index 0000000..6d16794
+--- /dev/null
++++ b/frontend/src/app/features/anomalies/anomaly-context.ts
+@@ -0,0 +1,59 @@
++import { HttpClient } from '@angular/common/http';
++import { Injectable, inject, signal } from '@angular/core';
++import { Observable, catchError, of } from 'rxjs';
++import { Incident, ZoneInfo } from '../incidents/incident.model';
++import { IncidentApi } from '../incidents/incident-api';
++import { ZoneNames } from '../incidents/zone-names';
++
++interface SensorInfo {
++  id: number;
++  name: string;
++}
++
++/**
++ * Données qui complètent une anomalie : noms de zone et de capteur (service des actifs) et incident associé
++ * (service des incidents). Aucune de ces sources n'est indispensable : en cas d'échec, l'écran affiche les
++ * identifiants et l'absence d'incident.
++ */
++@Injectable({ providedIn: 'root' })
++export class AnomalyContext {
++  private http = inject(HttpClient);
++  private zoneNames = inject(ZoneNames);
++  private incidentApi = inject(IncidentApi);
++  private sensorsRequested = false;
++
++  readonly sensors = signal<SensorInfo[]>([]);
++
++  /** Charge les noms une seule fois. */
++  loadNames(): void {
++    this.zoneNames.load();
++    if (this.sensorsRequested) {
++      return;
++    }
++    this.sensorsRequested = true;
++    this.http
++      .get<SensorInfo[] | { content?: SensorInfo[] }>('/api/assets/sensors')
++      .pipe(catchError(() => of([] as SensorInfo[])))
++      .subscribe((r) => this.sensors.set(Array.isArray(r) ? r : (r.content ?? [])));
++  }
++
++  zones(): ZoneInfo[] {
++    return this.zoneNames.zones();
++  }
++
++  zoneName(id: number): string {
++    return this.zoneNames.name(id);
++  }
++
++  sensorName(id: number | null): string {
++    if (id === null) {
++      return '—';
++    }
++    return this.sensors().find((s) => s.id === id)?.name ?? `Capteur ${id}`;
++  }
++
++  /** Incidents actuels : à recharger à chaque rafraîchissement, car un incident peut être créé entre-temps. */
++  incidents$(): Observable<Incident[]> {
++    return this.incidentApi.list().pipe(catchError(() => of([] as Incident[])));
++  }
++}
+diff --git a/frontend/src/app/features/anomalies/anomaly-data-source.config.ts b/frontend/src/app/features/anomalies/anomaly-data-source.config.ts
+new file mode 100644
+index 0000000..58ee60f
+--- /dev/null
++++ b/frontend/src/app/features/anomalies/anomaly-data-source.config.ts
+@@ -0,0 +1,8 @@
++/** Réglages de l'écran des anomalies. */
++export const ANOMALY_DATA_SOURCE_CONFIG = {
++  /** 'api' : GET /api/detection/anomalies via la passerelle ; 'mock' : données de démonstration sans backend. */
++  mode: 'api' as 'api' | 'mock',
++  /** Rafraîchissement automatique de la liste (FE-9 : toutes les 10 secondes). */
++  refreshMs: 10_000,
++  defaultPageSize: 20,
++};
+diff --git a/frontend/src/app/features/anomalies/anomaly-data-source.ts b/frontend/src/app/features/anomalies/anomaly-data-source.ts
+new file mode 100644
+index 0000000..01b29e0
+--- /dev/null
++++ b/frontend/src/app/features/anomalies/anomaly-data-source.ts
+@@ -0,0 +1,7 @@
++import { Observable } from 'rxjs';
++import { AnomalyPage, AnomalyQuery } from './anomaly.model';
++
++/** Origine des anomalies : l'API réelle ou des données de démonstration (voir anomaly-data-source.config.ts). */
++export abstract class AnomalyDataSource {
++  abstract list(query: AnomalyQuery): Observable<AnomalyPage>;
++}
+diff --git a/frontend/src/app/features/anomalies/anomaly-detail/anomaly-detail.html b/frontend/src/app/features/anomalies/anomaly-detail/anomaly-detail.html
+new file mode 100644
+index 0000000..5d42b32
+--- /dev/null
++++ b/frontend/src/app/features/anomalies/anomaly-detail/anomaly-detail.html
+@@ -0,0 +1,80 @@
++<div class="fixed inset-0 z-[60] flex justify-end">
++  <div class="absolute inset-0 bg-inverse-surface/40 backdrop-blur-[2px]" (click)="closed.emit()" aria-hidden="true"></div>
++  <aside role="dialog" aria-modal="true" aria-labelledby="anomaly-title" data-testid="anomaly-detail"
++    class="relative flex h-full w-full max-w-md flex-col bg-surface-container-lowest shadow-2xl">
++    <header class="flex items-start justify-between gap-space-md bg-surface-container-low px-space-2xl py-space-xl">
++      <div class="flex min-w-0 items-center gap-space-md">
++        <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary text-on-primary shadow-sm">
++          <span class="material-symbols-outlined text-[24px]">warning</span>
++        </span>
++        <div class="min-w-0">
++          <p class="font-label-sm text-label-sm font-bold uppercase tracking-widest text-secondary">Anomalie détectée</p>
++          <h2 id="anomaly-title" class="truncate font-headline-md text-headline-md text-on-surface">{{ label() }}</h2>
++        </div>
++      </div>
++      <button type="button" data-testid="close-anomaly" (click)="closed.emit()" aria-label="Fermer la fiche"
++        class="rounded-lg p-space-xs text-on-surface-variant transition-colors hover:bg-surface-container-high hover:text-on-surface">
++        <span class="material-symbols-outlined text-[22px]">close</span>
++      </button>
++    </header>
++
++    <div class="flex flex-1 flex-col gap-space-xl overflow-y-auto px-space-2xl py-space-xl">
++      <div class="flex flex-wrap items-center gap-space-sm">
++        <app-severity-badge [severity]="anomaly().severity" />
++        <app-status-badge [status]="anomaly().status" />
++      </div>
++
++      <dl class="grid grid-cols-2 gap-x-space-lg gap-y-space-md rounded-xl bg-surface-container-low p-space-lg">
++        <div class="flex flex-col gap-space-2xs">
++          <dt class="font-label-sm text-label-sm text-secondary">Zone</dt>
++          <dd class="font-label-md text-label-md font-semibold text-on-surface" data-testid="detail-zone">{{ zoneName() }}</dd>
++        </div>
++        <div class="flex flex-col gap-space-2xs">
++          <dt class="font-label-sm text-label-sm text-secondary">Capteur</dt>
++          <dd class="font-label-md text-label-md font-semibold text-on-surface" data-testid="detail-sensor">{{ sensorName() }}</dd>
++        </div>
++        <div class="flex flex-col gap-space-2xs">
++          <dt class="font-label-sm text-label-sm text-secondary">Mesure d'origine</dt>
++          <dd class="font-label-md text-label-md font-semibold text-on-surface">{{ date(anomaly().measuredAt) }}</dd>
++        </div>
++        <div class="flex flex-col gap-space-2xs">
++          <dt class="font-label-sm text-label-sm text-secondary">Détection</dt>
++          <dd class="font-label-md text-label-md font-semibold text-on-surface" data-testid="detail-detected">{{ date(anomaly().detectedAt) }}</dd>
++        </div>
++        <div class="flex flex-col gap-space-2xs">
++          <dt class="font-label-sm text-label-sm text-secondary">Délai de détection</dt>
++          <dd class="font-label-md text-label-md font-semibold text-on-surface" data-testid="detail-delay">{{ detectionDelay() }}</dd>
++        </div>
++        <div class="flex flex-col gap-space-2xs">
++          <dt class="font-label-sm text-label-sm text-secondary">Retour à la normale</dt>
++          <dd class="font-label-md text-label-md font-semibold text-on-surface">{{ date(anomaly().resolvedAt) }}</dd>
++        </div>
++        @if (anomaly().resolvedAt) {
++          <div class="col-span-2 flex flex-col gap-space-2xs">
++            <dt class="font-label-sm text-label-sm text-secondary">Durée de l'anomalie</dt>
++            <dd class="font-label-md text-label-md font-semibold text-on-surface">{{ duration() }}</dd>
++          </div>
++        }
++        <div class="col-span-2 flex flex-col gap-space-2xs">
++          <dt class="font-label-sm text-label-sm text-secondary">Identifiant</dt>
++          <dd class="break-all font-mono-telemetry text-mono-telemetry text-on-surface-variant">{{ anomaly().id }}</dd>
++        </div>
++      </dl>
++
++      <section aria-label="Incident associé">
++        <h3 class="mb-space-sm font-label-sm text-label-sm font-bold uppercase tracking-widest text-secondary">Incident associé</h3>
++        @if (incident(); as inc) {
++          <a [routerLink]="['/incidents', inc.id]" data-testid="detail-incident"
++            class="flex items-center justify-between gap-space-md rounded-xl bg-primary-fixed px-space-lg py-space-md font-label-md text-label-md font-semibold text-on-primary-fixed-variant transition-colors hover:brightness-95">
++            <span>Incident n° {{ inc.id }} · {{ inc.status }}</span>
++            <span class="material-symbols-outlined text-[18px]">arrow_forward</span>
++          </a>
++        } @else {
++          <p class="rounded-lg bg-surface-container-low px-space-md py-space-md font-body-md text-body-md text-on-surface-variant" data-testid="detail-no-incident">
++            Aucun incident n'est associé à cette anomalie.
++          </p>
++        }
++      </section>
++    </div>
++  </aside>
++</div>
+diff --git a/frontend/src/app/features/anomalies/anomaly-detail/anomaly-detail.ts b/frontend/src/app/features/anomalies/anomaly-detail/anomaly-detail.ts
+new file mode 100644
+index 0000000..e8ac33b
+--- /dev/null
++++ b/frontend/src/app/features/anomalies/anomaly-detail/anomaly-detail.ts
+@@ -0,0 +1,36 @@
++import { Component, computed, input, output } from '@angular/core';
++import { RouterLink } from '@angular/router';
++import { SeverityBadge } from '../../../shared/badges/severity-badge';
++import { StatusBadge } from '../../../shared/badges/status-badge';
++import { Incident } from '../../incidents/incident.model';
++import { Anomaly, typeLabel } from '../anomaly.model';
++import { formatDuration, secondsBetween } from '../anomaly-rules';
++
++/** Fiche d'une anomalie : identité, horodatages, délais et incident associé. */
++@Component({
++  selector: 'app-anomaly-detail',
++  imports: [RouterLink, SeverityBadge, StatusBadge],
++  templateUrl: './anomaly-detail.html',
++  host: { '(document:keydown.escape)': 'closed.emit()' },
++})
++export class AnomalyDetail {
++  readonly anomaly = input.required<Anomaly>();
++  readonly zoneName = input.required<string>();
++  readonly sensorName = input.required<string>();
++  readonly incident = input<Incident | null>(null);
++
++  readonly closed = output<void>();
++
++  protected readonly label = computed(() => typeLabel(this.anomaly().type));
++  /** Délai entre la mesure et la détection (NFR-02 : 10 s au plus pour 95 % des cas). */
++  protected readonly detectionDelay = computed(() =>
++    formatDuration(secondsBetween(this.anomaly().measuredAt, this.anomaly().detectedAt)),
++  );
++  protected readonly duration = computed(() =>
++    formatDuration(secondsBetween(this.anomaly().detectedAt, this.anomaly().resolvedAt)),
++  );
++
++  protected date(iso: string | null): string {
++    return iso ? new Date(iso).toLocaleString('fr-FR') : '—';
++  }
++}
+diff --git a/frontend/src/app/features/anomalies/anomaly-rules.spec.ts b/frontend/src/app/features/anomalies/anomaly-rules.spec.ts
+new file mode 100644
+index 0000000..777ad31
+--- /dev/null
++++ b/frontend/src/app/features/anomalies/anomaly-rules.spec.ts
+@@ -0,0 +1,154 @@
++import { describe, expect, it } from 'vitest';
++import { Incident } from '../incidents/incident.model';
++import { Anomaly, AnomalyQuery, DEFAULT_QUERY } from './anomaly.model';
++import {
++  applyQuery,
++  formatDuration,
++  fromLocalInput,
++  incidentsByAnomaly,
++  matchesSearch,
++  nextSort,
++  normalize,
++  secondsBetween,
++  toLocalInput,
++  toParams,
++} from './anomaly-rules';
++
++const base: Omit<Anomaly, 'id' | 'type' | 'zoneId' | 'status' | 'detectedAt'> = {
++  sensorId: 1,
++  severity: 'HIGH',
++  measuredAt: null,
++  resolvedAt: null,
++};
++
++const ALL: Anomaly[] = [
++  { ...base, id: 'a1', type: 'LEAK_SUSPECTED', zoneId: 1, status: 'OPEN', detectedAt: '2026-11-14T10:00:00Z', severity: 'CRITICAL' },
++  { ...base, id: 'a2', type: 'PUMP_FAULT', zoneId: 1, status: 'RESOLVED', detectedAt: '2026-11-14T10:05:00Z' },
++  { ...base, id: 'a3', type: 'SENSOR_SILENT', zoneId: 2, status: 'OPEN', detectedAt: '2026-11-14T10:10:00Z', severity: 'MEDIUM' },
++  { ...base, id: 'a4', type: 'LEAK_SUSPECTED', zoneId: 2, status: 'RESOLVED', detectedAt: '2026-11-14T10:15:00Z', severity: 'CRITICAL' },
++];
++
++const q = (patch: Partial<AnomalyQuery> = {}): AnomalyQuery => ({ ...DEFAULT_QUERY, ...patch });
++const ids = (patch: Partial<AnomalyQuery> = {}) => applyQuery(ALL, q(patch)).content.map((a) => a.id);
++
++const names = {
++  zoneName: (id: number) => (id === 1 ? 'Zone Nord' : `Zone ${id}`),
++  sensorName: (id: number | null) => (id === null ? '—' : `Capteur ${id}`),
++};
++
++describe('toParams', () => {
++  it('envoie toujours page, taille et tri, et seulement les filtres renseignés', () => {
++    expect(toParams(q())).toEqual({ page: '0', size: '20', sort: 'detectedAt,desc' });
++    expect(toParams(q({ zoneId: 3, type: 'PUMP_FAULT', status: 'OPEN', from: '2026-11-14T00:00:00Z', to: '2026-11-15T00:00:00Z', page: 2, size: 50 }))).toEqual({
++      page: '2', size: '50', sort: 'detectedAt,desc', zoneId: '3', type: 'PUMP_FAULT', status: 'OPEN',
++      from: '2026-11-14T00:00:00Z', to: '2026-11-15T00:00:00Z',
++    });
++  });
++
++  it('une zone 0 est un filtre valide', () => {
++    expect(toParams(q({ zoneId: 0 }))['zoneId']).toBe('0');
++  });
++});
++
++describe('nextSort', () => {
++  it('inverse la direction sur la même colonne', () => {
++    expect(nextSort({ field: 'type', direction: 'asc' }, 'type')).toEqual({ field: 'type', direction: 'desc' });
++    expect(nextSort({ field: 'type', direction: 'desc' }, 'type')).toEqual({ field: 'type', direction: 'asc' });
++  });
++
++  it('change de colonne : croissant, sauf la date (récent d’abord)', () => {
++    expect(nextSort({ field: 'type', direction: 'desc' }, 'zoneId')).toEqual({ field: 'zoneId', direction: 'asc' });
++    expect(nextSort({ field: 'type', direction: 'asc' }, 'detectedAt')).toEqual({ field: 'detectedAt', direction: 'desc' });
++  });
++});
++
++describe('applyQuery (mêmes règles que le serveur)', () => {
++  it('sans filtre : tout, du plus récent au plus ancien', () => {
++    expect(ids()).toEqual(['a4', 'a3', 'a2', 'a1']);
++  });
++
++  it('filtre par zone, type et statut, combinables', () => {
++    expect(ids({ zoneId: 1 })).toEqual(['a2', 'a1']);
++    expect(ids({ type: 'LEAK_SUSPECTED' })).toEqual(['a4', 'a1']);
++    expect(ids({ status: 'OPEN' })).toEqual(['a3', 'a1']);
++    expect(ids({ zoneId: 2, type: 'LEAK_SUSPECTED', status: 'RESOLVED' })).toEqual(['a4']);
++  });
++
++  it('filtre par période, bornes incluses', () => {
++    expect(ids({ from: '2026-11-14T10:05:00Z', to: '2026-11-14T10:10:00Z' })).toEqual(['a3', 'a2']);
++    expect(ids({ from: '2026-11-14T10:11:00Z' })).toEqual(['a4']);
++  });
++
++  it('trie par colonne dans les deux sens', () => {
++    expect(ids({ sort: { field: 'detectedAt', direction: 'asc' } })).toEqual(['a1', 'a2', 'a3', 'a4']);
++    expect(ids({ sort: { field: 'zoneId', direction: 'desc' } }).slice(0, 2).sort()).toEqual(['a3', 'a4']);
++    expect(applyQuery(ALL, q({ sort: { field: 'type', direction: 'asc' } })).content[0].type).toBe('LEAK_SUSPECTED');
++  });
++
++  it('pagine et renseigne les totaux', () => {
++    const page = applyQuery(ALL, q({ size: 3, page: 1 }));
++    expect(page.content.map((a) => a.id)).toEqual(['a1']);
++    expect(page).toMatchObject({ page: 1, size: 3, totalElements: 4, totalPages: 2 });
++  });
++
++  it('une liste vide donne une page vide valide', () => {
++    expect(applyQuery([], q())).toEqual({ content: [], page: 0, size: 20, totalElements: 0, totalPages: 1 });
++  });
++});
++
++describe('recherche rapide', () => {
++  it('ne tient compte ni de la casse ni des accents', () => {
++    expect(normalize('Pompe en DÉFAUT')).toBe('pompe en defaut');
++    expect(matchesSearch(ALL[1], 'DEFAUT', names)).toBe(true);
++  });
++
++  it('porte sur le type, la zone, le capteur, la gravité et le statut', () => {
++    expect(matchesSearch(ALL[0], 'fuite', names)).toBe(true);
++    expect(matchesSearch(ALL[0], 'nord', names)).toBe(true);
++    expect(matchesSearch(ALL[0], 'capteur 1', names)).toBe(true);
++    expect(matchesSearch(ALL[0], 'critique', names)).toBe(true);
++    expect(matchesSearch(ALL[0], 'ouverte', names)).toBe(true);
++    expect(matchesSearch(ALL[0], 'resolue', names)).toBe(false);
++  });
++
++  it('une recherche vide laisse tout passer', () => {
++    expect(matchesSearch(ALL[0], '   ', names)).toBe(true);
++  });
++});
++
++describe('incident associé', () => {
++  const incident = (id: number, anomalyId: string | null): Incident =>
++    ({ id, anomalyId, zoneId: 1, sensorId: null, type: 'LEAK_SUSPECTED', status: 'OPEN', priority: 'HIGH', description: null, assignee: null, measuredAt: null, createdAt: '', updatedAt: '' });
++
++  it('retrouve l’incident par l’identifiant de l’anomalie et ignore ceux créés à la main', () => {
++    const map = incidentsByAnomaly([incident(7, 'a1'), incident(8, null), incident(9, 'a3')]);
++    expect(map.size).toBe(2);
++    expect(map.get('a1')?.id).toBe(7);
++    expect(map.get('a2')).toBe(undefined);
++  });
++});
++
++describe('durées et dates', () => {
++  it('calcule les secondes entre deux dates, nul si impossible', () => {
++    expect(secondsBetween('2026-11-14T10:00:00Z', '2026-11-14T10:00:12Z')).toBe(12);
++    expect(secondsBetween(null, '2026-11-14T10:00:12Z')).toBeNull();
++    expect(secondsBetween('2026-11-14T10:00:12Z', '2026-11-14T10:00:00Z')).toBeNull();
++    expect(secondsBetween('nimporte', 'quoi')).toBeNull();
++  });
++
++  it('formate les durées', () => {
++    expect(formatDuration(null)).toBe('—');
++    expect(formatDuration(45)).toBe('45 s');
++    expect(formatDuration(185)).toBe('3 min 05 s');
++    expect(formatDuration(3720)).toBe('1 h 02 min');
++  });
++
++  it('convertit un champ datetime-local en date ISO et inversement', () => {
++    expect(fromLocalInput('')).toBeNull();
++    expect(fromLocalInput('pas une date')).toBeNull();
++    const iso = fromLocalInput('2026-11-14T10:30') as string;
++    expect(iso.endsWith('Z')).toBe(true);
++    expect(toLocalInput(iso)).toBe('2026-11-14T10:30');
++    expect(toLocalInput(null)).toBe('');
++  });
++});
+diff --git a/frontend/src/app/features/anomalies/anomaly-rules.ts b/frontend/src/app/features/anomalies/anomaly-rules.ts
+new file mode 100644
+index 0000000..084b2f1
+--- /dev/null
++++ b/frontend/src/app/features/anomalies/anomaly-rules.ts
+@@ -0,0 +1,147 @@
++import { SEVERITY_LABELS, STATUS_LABELS } from '../../shared/badges/badge-labels';
++import { Incident } from '../incidents/incident.model';
++import { Anomaly, AnomalyPage, AnomalyQuery, SortField, typeLabel } from './anomaly.model';
++
++/** Paramètres de GET /api/detection/anomalies : seuls les filtres renseignés sont envoyés. */
++export function toParams(q: AnomalyQuery): Record<string, string> {
++  const params: Record<string, string> = {
++    page: String(q.page),
++    size: String(q.size),
++    sort: `${q.sort.field},${q.sort.direction}`,
++  };
++  if (q.zoneId !== null) {
++    params['zoneId'] = String(q.zoneId);
++  }
++  if (q.type) {
++    params['type'] = q.type;
++  }
++  if (q.status) {
++    params['status'] = q.status;
++  }
++  if (q.from) {
++    params['from'] = q.from;
++  }
++  if (q.to) {
++    params['to'] = q.to;
++  }
++  return params;
++}
++
++/** Clic sur un en-tête : même colonne, on inverse ; autre colonne, on trie (récent d'abord pour la date). */
++export function nextSort(current: AnomalyQuery['sort'], field: SortField): AnomalyQuery['sort'] {
++  if (current.field === field) {
++    return { field, direction: current.direction === 'asc' ? 'desc' : 'asc' };
++  }
++  return { field, direction: field === 'detectedAt' ? 'desc' : 'asc' };
++}
++
++/**
++ * Applique une requête à une liste en mémoire, avec les mêmes règles que le serveur
++ * (filtres, tri avec départage, pagination). Sert à la source de données de démonstration.
++ */
++export function applyQuery(all: Anomaly[], q: AnomalyQuery): AnomalyPage {
++  const from = q.from ? Date.parse(q.from) : null;
++  const to = q.to ? Date.parse(q.to) : null;
++  const filtered = all.filter((a) => {
++    const detected = Date.parse(a.detectedAt);
++    return (
++      (q.zoneId === null || a.zoneId === q.zoneId) &&
++      (!q.type || a.type === q.type) &&
++      (!q.status || a.status === q.status) &&
++      (from === null || detected >= from) &&
++      (to === null || detected <= to)
++    );
++  });
++  const factor = q.sort.direction === 'asc' ? 1 : -1;
++  const sorted = [...filtered].sort((a, b) => {
++    const x = a[q.sort.field];
++    const y = b[q.sort.field];
++    const result = typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y));
++    return result !== 0 ? result * factor : b.id.localeCompare(a.id);
++  });
++  const totalPages = Math.max(1, Math.ceil(sorted.length / q.size));
++  const start = q.page * q.size;
++  return {
++    content: sorted.slice(start, start + q.size),
++    page: q.page,
++    size: q.size,
++    totalElements: sorted.length,
++    totalPages,
++  };
++}
++
++/** Minuscules et sans accents : « FUITE » retrouve « Fuite probable ». */
++export function normalize(text: string): string {
++  return text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
++}
++
++export interface NameLookup {
++  zoneName(id: number): string;
++  sensorName(id: number | null): string;
++}
++
++/** Recherche rapide sur la page affichée : identifiant, type, zone, capteur, gravité et statut. */
++export function matchesSearch(a: Anomaly, text: string, names: NameLookup): boolean {
++  const q = normalize(text.trim());
++  if (q === '') {
++    return true;
++  }
++  const haystack = normalize(
++    [a.id, a.type, typeLabel(a.type), names.zoneName(a.zoneId), names.sensorName(a.sensorId), SEVERITY_LABELS[a.severity], STATUS_LABELS[a.status]].join(' '),
++  );
++  return haystack.includes(q);
++}
++
++/** Incident créé à partir de chaque anomalie : le service des incidents garde l'identifiant de l'anomalie. */
++export function incidentsByAnomaly(incidents: Incident[]): Map<string, Incident> {
++  const map = new Map<string, Incident>();
++  for (const incident of incidents) {
++    if (incident.anomalyId) {
++      map.set(incident.anomalyId, incident);
++    }
++  }
++  return map;
++}
++
++/** Secondes écoulées entre deux dates ISO ; nul si l'une manque ou si l'ordre est inversé. */
++export function secondsBetween(fromIso: string | null, toIso: string | null): number | null {
++  if (!fromIso || !toIso) {
++    return null;
++  }
++  const seconds = Math.round((Date.parse(toIso) - Date.parse(fromIso)) / 1000);
++  return Number.isNaN(seconds) || seconds < 0 ? null : seconds;
++}
++
++/** « 45 s », « 3 min 05 s », « 1 h 02 min ». */
++export function formatDuration(seconds: number | null): string {
++  if (seconds === null) {
++    return '—';
++  }
++  if (seconds < 60) {
++    return `${seconds} s`;
++  }
++  const minutes = Math.floor(seconds / 60);
++  if (minutes < 60) {
++    return `${minutes} min ${String(seconds % 60).padStart(2, '0')} s`;
++  }
++  return `${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, '0')} min`;
++}
++
++/** Valeur d'un champ datetime-local (heure locale) à partir d'une date ISO. */
++export function toLocalInput(iso: string | null): string {
++  if (!iso) {
++    return '';
++  }
++  const d = new Date(iso);
++  const p = (n: number) => String(n).padStart(2, '0');
++  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
++}
++
++/** Date ISO (UTC) à partir d'un champ datetime-local ; nul si le champ est vide ou invalide. */
++export function fromLocalInput(value: string): string | null {
++  if (!value) {
++    return null;
++  }
++  const d = new Date(value);
++  return Number.isNaN(d.getTime()) ? null : d.toISOString();
++}
+diff --git a/frontend/src/app/features/anomalies/anomaly.model.ts b/frontend/src/app/features/anomalies/anomaly.model.ts
+new file mode 100644
+index 0000000..4fbf6c1
+--- /dev/null
++++ b/frontend/src/app/features/anomalies/anomaly.model.ts
+@@ -0,0 +1,71 @@
++import { AnomalyStatus, Severity } from '../../shared/badges/badge-labels';
++
++/** Types d'anomalies produits par le service de détection. */
++export const ANOMALY_TYPES = ['LEAK_SUSPECTED', 'SENSOR_SILENT', 'PUMP_FAULT', 'LOW_LEVEL'] as const;
++
++export const ANOMALY_TYPE_LABELS: Record<string, string> = {
++  LEAK_SUSPECTED: 'Fuite probable',
++  SENSOR_SILENT: 'Capteur silencieux',
++  PUMP_FAULT: 'Pompe en défaut',
++  LOW_LEVEL: 'Niveau de réservoir bas',
++};
++
++/** Un type inconnu (nouveau type ajouté côté serveur) reste affiché tel quel. */
++export function typeLabel(type: string): string {
++  return ANOMALY_TYPE_LABELS[type] ?? type;
++}
++
++/** Anomalie renvoyée par GET /api/detection/anomalies (contrat : contracts/api/detection.openapi.yaml). */
++export interface Anomaly {
++  id: string;
++  type: string;
++  zoneId: number;
++  sensorId: number | null;
++  severity: Severity;
++  status: AnomalyStatus;
++  /** Date de la mesure d'origine, UTC ISO 8601. */
++  measuredAt: string | null;
++  detectedAt: string;
++  resolvedAt: string | null;
++}
++
++/** Page de résultats, au même format que le journal d'audit. */
++export interface AnomalyPage {
++  content: Anomaly[];
++  page: number;
++  size: number;
++  totalElements: number;
++  totalPages: number;
++}
++
++/** Colonnes triables côté serveur. */
++export type SortField = 'detectedAt' | 'zoneId' | 'type' | 'status';
++
++export interface AnomalySort {
++  field: SortField;
++  direction: 'asc' | 'desc';
++}
++
++export interface AnomalyQuery {
++  zoneId: number | null;
++  type: string | null;
++  status: AnomalyStatus | null;
++  /** Bornes de la date de détection, UTC ISO 8601. */
++  from: string | null;
++  to: string | null;
++  /** Page à partir de 0. */
++  page: number;
++  size: number;
++  sort: AnomalySort;
++}
++
++export const DEFAULT_QUERY: AnomalyQuery = {
++  zoneId: null,
++  type: null,
++  status: null,
++  from: null,
++  to: null,
++  page: 0,
++  size: 20,
++  sort: { field: 'detectedAt', direction: 'desc' },
++};
+diff --git a/frontend/src/app/features/anomalies/api-anomaly-data-source.spec.ts b/frontend/src/app/features/anomalies/api-anomaly-data-source.spec.ts
+new file mode 100644
+index 0000000..082d43a
+--- /dev/null
++++ b/frontend/src/app/features/anomalies/api-anomaly-data-source.spec.ts
+@@ -0,0 +1,53 @@
++import { provideHttpClient } from '@angular/common/http';
++import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
++import { TestBed } from '@angular/core/testing';
++import { afterEach, beforeEach, describe, expect, it } from 'vitest';
++import { ApiAnomalyDataSource } from './api-anomaly-data-source';
++import { MOCK_ANOMALIES, MockAnomalyDataSource } from './mock-anomaly-data-source';
++import { AnomalyPage, DEFAULT_QUERY } from './anomaly.model';
++
++describe('ApiAnomalyDataSource', () => {
++  let http: HttpTestingController;
++  let source: ApiAnomalyDataSource;
++
++  beforeEach(() => {
++    TestBed.configureTestingModule({ providers: [ApiAnomalyDataSource, provideHttpClient(), provideHttpClientTesting()] });
++    source = TestBed.inject(ApiAnomalyDataSource);
++    http = TestBed.inject(HttpTestingController);
++  });
++  afterEach(() => http.verify());
++
++  it('appelle GET /api/detection/anomalies avec les paramètres de la requête', () => {
++    let result: AnomalyPage | undefined;
++    source
++      .list({ ...DEFAULT_QUERY, zoneId: 2, status: 'OPEN', page: 1, size: 10, sort: { field: 'zoneId', direction: 'asc' } })
++      .subscribe((p) => (result = p));
++    const req = http.expectOne((r) => r.url === '/api/detection/anomalies');
++    expect(req.request.method).toBe('GET');
++    expect(req.request.params.get('zoneId')).toBe('2');
++    expect(req.request.params.get('status')).toBe('OPEN');
++    expect(req.request.params.get('page')).toBe('1');
++    expect(req.request.params.get('size')).toBe('10');
++    expect(req.request.params.get('sort')).toBe('zoneId,asc');
++    expect(req.request.params.has('type')).toBe(false);
++    req.flush({ content: [], page: 1, size: 10, totalElements: 0, totalPages: 1 });
++    expect(result?.totalElements).toBe(0);
++  });
++
++  it('propage les erreurs HTTP', () => {
++    let status = 0;
++    source.list(DEFAULT_QUERY).subscribe({ error: (e: { status: number }) => (status = e.status) });
++    http.expectOne((r) => r.url === '/api/detection/anomalies').flush({}, { status: 403, statusText: 'Forbidden' });
++    expect(status).toBe(403);
++  });
++});
++
++describe('MockAnomalyDataSource', () => {
++  it('applique les filtres et la pagination du serveur sur les données de démonstration', () => {
++    const source = new MockAnomalyDataSource();
++    let page: AnomalyPage | undefined;
++    source.list({ ...DEFAULT_QUERY, status: 'OPEN' }).subscribe((p) => (page = p));
++    expect(page?.totalElements).toBe(MOCK_ANOMALIES.filter((a) => a.status === 'OPEN').length);
++    expect(page?.content.every((a) => a.status === 'OPEN')).toBe(true);
++  });
++});
+diff --git a/frontend/src/app/features/anomalies/api-anomaly-data-source.ts b/frontend/src/app/features/anomalies/api-anomaly-data-source.ts
+new file mode 100644
+index 0000000..431d61a
+--- /dev/null
++++ b/frontend/src/app/features/anomalies/api-anomaly-data-source.ts
+@@ -0,0 +1,17 @@
++import { HttpClient, HttpParams } from '@angular/common/http';
++import { Injectable, inject } from '@angular/core';
++import { Observable } from 'rxjs';
++import { AnomalyDataSource } from './anomaly-data-source';
++import { AnomalyPage, AnomalyQuery } from './anomaly.model';
++import { toParams } from './anomaly-rules';
++
++/** GET /api/detection/anomalies (detection-service, via la passerelle). Le jeton est ajouté par authInterceptor. */
++@Injectable()
++export class ApiAnomalyDataSource extends AnomalyDataSource {
++  private http = inject(HttpClient);
++  private readonly url = '/api/detection/anomalies';
++
++  list(query: AnomalyQuery): Observable<AnomalyPage> {
++    return this.http.get<AnomalyPage>(this.url, { params: new HttpParams({ fromObject: toParams(query) }) });
++  }
++}
+diff --git a/frontend/src/app/features/anomalies/mock-anomaly-data-source.ts b/frontend/src/app/features/anomalies/mock-anomaly-data-source.ts
+new file mode 100644
+index 0000000..1a90cbf
+--- /dev/null
++++ b/frontend/src/app/features/anomalies/mock-anomaly-data-source.ts
+@@ -0,0 +1,25 @@
++import { Injectable } from '@angular/core';
++import { Observable, of } from 'rxjs';
++import { AnomalyDataSource } from './anomaly-data-source';
++import { Anomaly, AnomalyPage, AnomalyQuery } from './anomaly.model';
++import { applyQuery } from './anomaly-rules';
++
++const at = (hhmmss: string) => `2026-11-14T${hhmmss}Z`;
++
++/** Jeu de démonstration, mêmes règles de filtre, tri et pagination que le serveur. */
++export const MOCK_ANOMALIES: Anomaly[] = [
++  { id: 'a-001', type: 'LEAK_SUSPECTED', zoneId: 1, sensorId: 1, severity: 'CRITICAL', status: 'OPEN', measuredAt: at('09:58:10'), detectedAt: at('09:58:12'), resolvedAt: null },
++  { id: 'a-002', type: 'PUMP_FAULT', zoneId: 2, sensorId: 4, severity: 'HIGH', status: 'OPEN', measuredAt: at('09:40:00'), detectedAt: at('09:40:01'), resolvedAt: null },
++  { id: 'a-003', type: 'SENSOR_SILENT', zoneId: 1, sensorId: 2, severity: 'MEDIUM', status: 'RESOLVED', measuredAt: at('09:10:00'), detectedAt: at('09:10:12'), resolvedAt: at('09:12:30') },
++  { id: 'a-004', type: 'LEAK_SUSPECTED', zoneId: 3, sensorId: 7, severity: 'CRITICAL', status: 'RESOLVED', measuredAt: at('08:30:00'), detectedAt: at('08:30:03'), resolvedAt: at('08:41:00') },
++  { id: 'a-005', type: 'PUMP_FAULT', zoneId: 1, sensorId: 3, severity: 'HIGH', status: 'RESOLVED', measuredAt: at('08:05:00'), detectedAt: at('08:05:01'), resolvedAt: at('08:06:00') },
++  { id: 'a-006', type: 'SENSOR_SILENT', zoneId: 2, sensorId: 5, severity: 'MEDIUM', status: 'OPEN', measuredAt: at('07:50:00'), detectedAt: at('07:50:11'), resolvedAt: null },
++  { id: 'a-007', type: 'LOW_LEVEL', zoneId: 3, sensorId: 8, severity: 'LOW', status: 'RESOLVED', measuredAt: at('07:20:00'), detectedAt: at('07:20:02'), resolvedAt: at('07:45:00') },
++];
++
++@Injectable()
++export class MockAnomalyDataSource extends AnomalyDataSource {
++  list(query: AnomalyQuery): Observable<AnomalyPage> {
++    return of(applyQuery(MOCK_ANOMALIES, query));
++  }
++}

@@ -1,79 +1,57 @@
 import { TestBed } from '@angular/core/testing';
-import { Observable, of, throwError } from 'rxjs';
-import { vi } from 'vitest';
-import { ZoneDataSource } from '../data/zone-data-source';
-import { ZoneSummary } from '../data/zone.model';
+import { ZoneStatus } from '../data/dashboard.model';
 import { ZoneCards } from './zone-cards';
 
-const zone = (id: number, state: ZoneSummary['state']): ZoneSummary => ({
+const zone = (id: number, state: ZoneStatus['state']): ZoneStatus => ({
   id,
   name: `Zone ${id}`,
-  pressureBar: 2.5,
-  flowM3h: 30,
-  levelM: 3,
-  pumpState: 'NORMAL',
   state,
+  openIncidents: state === 'CRITIQUE' ? 1 : 0,
+  criticalIncidents: state === 'CRITIQUE' ? 1 : 0,
+  openAnomalies: 0,
+  sensorsTotal: 2,
+  sensorsActive: 2,
+  sensorsSilent: 0,
+  pressureBar: 2.5,
+  flowM3h: null,
+  levelM: 3,
+  pumpState: 'FAULT',
   updatedAt: '2026-11-02T10:00:00Z',
 });
 
-class StubSource extends ZoneDataSource {
-  calls = 0;
-  fail = false;
-  getZones(): Observable<ZoneSummary[]> {
-    this.calls++;
-    return this.fail ? throwError(() => new Error('API down')) : of([zone(1, 'normal'), zone(2, 'critique')]);
-  }
-}
-
 describe('ZoneCards', () => {
-  let source: StubSource;
-
-  beforeEach(() => {
-    vi.useFakeTimers();
-    source = new StubSource();
-    TestBed.configureTestingModule({
-      providers: [{ provide: ZoneDataSource, useValue: source }],
-    });
-  });
-
-  afterEach(() => {
-    vi.useRealTimers();
-  });
-
-  function create() {
+  function render(zones: ZoneStatus[]) {
     const fixture = TestBed.createComponent(ZoneCards);
-    fixture.detectChanges();
-    vi.advanceTimersByTime(0);
+    fixture.componentRef.setInput('zones', zones);
     fixture.detectChanges();
     return fixture;
   }
 
-  it('affiche une carte par zone avec son état', () => {
-    const el: HTMLElement = create().nativeElement;
-    const cards = el.querySelectorAll('article');
-    expect(cards).toHaveLength(2);
-    expect(cards[1].getAttribute('data-state')).toBe('critique');
+  it('affiche une carte par zone avec son état calculé par le backend', () => {
+    const el: HTMLElement = render([
+      zone(1, 'NORMAL'),
+      zone(2, 'CRITIQUE'),
+      zone(3, 'INCONNU'),
+    ]).nativeElement;
+    const cards = el.querySelectorAll('[data-state]');
+    expect(cards.length).toBe(3);
+    expect(cards[1].getAttribute('data-state')).toBe('CRITIQUE');
     expect(cards[1].textContent).toContain('Critique');
+    expect(cards[0].textContent).toContain('2.5 bar');
+    expect(cards[0].textContent).toContain('—'); // débit absent
+    expect(cards[0].textContent).toContain('En défaut');
   });
 
-  it('rafraîchit toutes les 5 secondes', () => {
-    create();
-    expect(source.calls).toBe(1);
-    vi.advanceTimersByTime(5000);
-    expect(source.calls).toBe(2);
-    vi.advanceTimersByTime(10000);
-    expect(source.calls).toBe(4);
+  it('affiche un état vide', () => {
+    const el: HTMLElement = render([]).nativeElement;
+    expect(el.querySelector('[data-testid="zones-empty"]')).not.toBeNull();
   });
 
-  it('affiche un message quand la source est en panne, puis continue', () => {
-    source.fail = true;
-    const fixture = create();
-    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Données indisponibles');
-    source.fail = false;
-    vi.advanceTimersByTime(5000);
-    fixture.detectChanges();
-    const el: HTMLElement = fixture.nativeElement;
-    expect(el.textContent).not.toContain('Données indisponibles');
-    expect(el.querySelectorAll('article')).toHaveLength(2);
+  it('émet la zone cliquée', () => {
+    const fixture = render([zone(7, 'ALERTE')]);
+    const seen: number[] = [];
+    fixture.componentInstance.select.subscribe((id) => seen.push(id));
+    (fixture.nativeElement.querySelector('[data-state]') as HTMLButtonElement).click();
+    expect(seen).toEqual([7]);
   });
 });
