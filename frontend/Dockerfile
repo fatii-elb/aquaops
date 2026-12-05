@@ -51,7 +51,7 @@ RUN sed -i -E 's/^(nginx[^=]*)=.*/\1/' /etc/apk/world \
  && apk update \
  && apk del nginx-module-geoip nginx-module-image-filter nginx-module-njs nginx-module-xslt \
  && apk upgrade --no-cache \
- && nginx -v 2>&1 | grep -q "1.30.7"
+ && nginx -v 2>&1 | grep -q "1.30.8"
 
 COPY --from=build /out /usr/share/nginx/html
 # Le dossier lui-meme doit etre inscriptible par l'utilisateur nginx (101) pour y creer config.json.
