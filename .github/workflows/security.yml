@@ -7,7 +7,7 @@
 #                  Checkov: understands the Terraform kubernetes_* resources
 #                  (Trivy has no check for them); fails only on the critical
 #                  checks listed in CHECKOV_HARD_FAIL, reports everything else.
-#   sca-trivy      the 8 Spring Boot jars (exactly what the images ship),
+#   sca-trivy      the 9 Spring Boot jars (exactly what the images ship),
 #                  Trivy Java DB (GitHub advisories): fixable CRITICAL blocks.
 #   sca-owasp      OWASP Dependency-Check (NVD) on every service: CVSS >= 9
 #                  blocks. Needs the repository secret NVD_API_KEY: never on
@@ -118,7 +118,7 @@ jobs:
       # The same jar the image ships (deploy/docker/spring-service.Dockerfile).
       # Downloads first, retried (Maven wrapper or Maven Central: this step
       # failed in 0 s on the scheduled run of 23/11/2026); the build runs once.
-      - name: Package the 8 jars
+      - name: Package the 9 jars
         run: |
           set -euo pipefail
           mkdir -p sca/jars
@@ -153,8 +153,8 @@ jobs:
           set -euo pipefail
           jars="$(find sca/jars -name '*.jar' | wc -l)"
           pkgs="$(jq '[.Results[]? | select(.Class == "lang-pkgs") | .Packages[]?] | length' sca/sca-trivy.json)"
-          [ "$jars" -eq 8 ] || { echo "::error::expected 8 jars, found $jars: incomplete"; exit 1; }
-          [ "$pkgs" -ge 100 ] || { echo "::error::only $pkgs Java packages read from 8 jars: incomplete scan"; exit 1; }
+          [ "$jars" -eq 9 ] || { echo "::error::expected 9 jars, found $jars: incomplete"; exit 1; }
+          [ "$pkgs" -ge 100 ] || { echo "::error::only $pkgs Java packages read from 9 jars: incomplete scan"; exit 1; }
           echo "scan complete: $jars jars, $pkgs Java packages"
 
       - name: Trivy, fixable CRITICAL blocks
@@ -284,7 +284,7 @@ jobs:
             [ "$deps" -ge 10 ] || { echo "::error::$name: only $deps dependencies read: incomplete scan"; bad="$bad $name"; }
             [ -n "$age" ] && [ "$age" -le 8 ] || { echo "::error::$name: NVD data missing, unreadable or older than 8 days: incomplete scan"; bad="$bad $name"; }
           done
-          [ "$n" -eq 8 ] || { echo "::error::expected 8 services, found $n"; exit 1; }
+          [ "$n" -eq 9 ] || { echo "::error::expected 9 services, found $n"; exit 1; }
           [ -z "$bad" ] || { echo "::error::Dependency-Check incomplete for:$bad"; exit 1; }
           echo "Dependency-Check complete: $n services, fresh NVD data"
 
