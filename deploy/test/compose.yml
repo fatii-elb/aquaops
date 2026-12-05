@@ -101,6 +101,8 @@ services:
       SPRING_JPA_SHOW_SQL: "false"
       # No SMTP relay is provisioned in this test stack.
       MANAGEMENT_HEALTH_MAIL_ENABLED: "false"
+      # T-11: notifications API secured by Keycloak tokens (same issuer as detection).
+      KEYCLOAK_ISSUER_URI: ${KEYCLOAK_ISSUER_URI:?KEYCLOAK_ISSUER_URI is required}
 
   simulator:
     <<: *java-service
