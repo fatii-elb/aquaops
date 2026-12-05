@@ -18,7 +18,7 @@ import java.time.Duration;
 import static org.awaitility.Awaitility.await;
 
 @SpringBootTest(properties = "spring.kafka.consumer.auto-offset-reset=earliest")
-@EmbeddedKafka(partitions = 1, topics = "incident-events", bootstrapServersProperty = "spring.kafka.bootstrap-servers")
+@EmbeddedKafka(partitions = 1, topics = {"incident-events", "anomaly-detected"}, bootstrapServersProperty = "spring.kafka.bootstrap-servers")
 @DirtiesContext
 class IncidentEventsConsumerTest {
 

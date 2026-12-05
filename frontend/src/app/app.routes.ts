@@ -54,6 +54,12 @@ export const routes: Routes = [
     canActivate: [roleGuard('superviseur', 'administrateur')],
     providers: [{ provide: ServiceStatusDataSource, useClass: MockServiceStatusDataSource }],
   },
+  // Chargement différé : la page n'est téléchargée qu'à son ouverture
+  {
+    path: 'notifications',
+    loadComponent: () => import('./features/notifications-center/notifications-page').then((m) => m.NotificationsPage),
+    canActivate: [authGuard],
+  },
   { path: 'thresholds', component: ThresholdsPage, canActivate: [roleGuard('administrateur')] },
   { path: 'administration', component: Administration, canActivate: [roleGuard('administrateur')] },
   { path: 'audit', component: Audit, canActivate: [roleGuard('superviseur', 'administrateur')] },

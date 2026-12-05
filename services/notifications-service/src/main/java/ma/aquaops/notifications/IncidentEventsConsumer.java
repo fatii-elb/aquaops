@@ -1,5 +1,7 @@
 package ma.aquaops.notifications;
 
+import ma.aquaops.notifications.center.NotificationCenterService;
+import ma.aquaops.notifications.center.NotificationFactory;
 import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.kafka.support.Acknowledgment;
 import org.springframework.stereotype.Component;
@@ -14,12 +16,15 @@ public class IncidentEventsConsumer {
     private final AuditLogRepository auditLogRepository;
     private final JsonMapper jsonMapper;
     private final EmailService emailService;
+    private final NotificationCenterService center;
 
-    public IncidentEventsConsumer(NotificationController notificationController, AuditLogRepository auditLogRepository, JsonMapper jsonMapper, EmailService emailService) {
+    public IncidentEventsConsumer(NotificationController notificationController, AuditLogRepository auditLogRepository, JsonMapper jsonMapper,
+            EmailService emailService, NotificationCenterService center) {
         this.notificationController = notificationController;
         this.auditLogRepository = auditLogRepository;
         this.jsonMapper = jsonMapper;
         this.emailService = emailService;
+        this.center = center;
     }
 
     @KafkaListener(topics = "incident-events", groupId = "notifications-service")
@@ -46,13 +51,17 @@ public class IncidentEventsConsumer {
                 occurredAt = Instant.now();
             }
 
+            // T-11 : notification persistee, dedupliquee et poussee aux clients du flux temps reel
+            var stored = NotificationFactory.fromIncidentEvent(node, message, Instant.now()).flatMap(center::ingest);
+
             String notification = "Événement: " + eventType + " - Incident " + incidentId + " (Zone " + zoneId + ")";
             notificationController.sendNotification(notification);
             System.out.println("Notification envoyée: " + notification);
 
-            // FR-22 : Envoi d'e-mail si l'incident est critique
-            var severity = node.path("severity").asString("");
-            if ("CRITICAL".equals(severity)) {
+            // FR-22 : e-mail si l'incident est critique. Le contrat v1 porte « priority » (« severity » accepte aussi).
+            // Seulement pour un evenement nouveau : un rejeu Kafka ne renvoie pas l'e-mail.
+            var priority = node.path("priority").asString(node.path("severity").asString(""));
+            if ("CRITICAL".equals(priority) && "INCIDENT_CREATED".equals(eventType) && stored.isPresent()) {
                 emailService.sendCriticalIncidentEmail(incidentId, zoneId);
             }
 

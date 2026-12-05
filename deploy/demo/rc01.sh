@@ -29,8 +29,11 @@ lire_topic() {
 }
 
 # Nombre de notifications (-1 si le service ne répond pas).
+# Depuis T-11 le service de notifications exige un jeton Keycloak.
 compter_notifications() {
-  r=$(curl -s "$NOTIF")
+  [ -n "$TOKEN" ] || TOKEN=$(curl -s -X POST "$KC" -d "client_id=admin-cli" -d "grant_type=password" \
+    -d "username=$KC_USER" -d "password=$KC_PASSWORD" | sed -n 's/.*"access_token":"\([^"]*\)".*/\1/p')
+  r=$(curl -s -H "Authorization: Bearer $TOKEN" "$NOTIF")
   case "$r" in
     "") echo -1 ;;
     "[]") echo 0 ;;

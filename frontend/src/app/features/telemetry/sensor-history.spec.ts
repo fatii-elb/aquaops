@@ -1,7 +1,7 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
-import { Observable, of, throwError } from 'rxjs';
+import { Observable, Subject, of, throwError } from 'rxjs';
 import { AuthService } from '../../core/auth.service';
 import { NotificationStream } from '../../core/notification-stream';
 import { CSV_DOWNLOAD } from '../reports/csv-download';
@@ -122,6 +122,9 @@ async function render(source: StubSensorDataSource, anomalies = new StubAnomalyD
           items: signal([]),
           toasts: signal([]),
           tick: signal(0),
+          received$: new Subject(),
+          opened$: new Subject(),
+          retryInMs: signal(null),
           start: () => undefined,
           dismiss: () => undefined,
         },
