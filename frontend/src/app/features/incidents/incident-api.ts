@@ -1,7 +1,7 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
-import { CreateIncidentBody, HistoryEntry, Incident, IncidentStatus, UpdateIncidentBody } from './incident.model';
+import { CreateIncidentBody, HistoryEntry, Incident, IncidentStats, IncidentStatus, UpdateIncidentBody } from './incident.model';
 
 /** Appels vers le service des incidents, toujours via la passerelle (chemins relatifs /api/incidents). */
 @Injectable({ providedIn: 'root' })
@@ -12,6 +12,11 @@ export class IncidentApi {
   list(status?: IncidentStatus): Observable<Incident[]> {
     const params = status ? new HttpParams().set('status', status) : undefined;
     return this.http.get<Incident[]>(this.base, { params });
+  }
+
+  /** Indicateurs de la page : actifs, critiques, non affectés, résolus, temps moyen de résolution. */
+  stats(): Observable<IncidentStats> {
+    return this.http.get<IncidentStats>(this.base + '/stats');
   }
 
   get(id: number): Observable<Incident> {
