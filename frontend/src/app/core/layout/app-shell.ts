@@ -3,6 +3,7 @@ import { RouterLink } from '@angular/router';
 import { NotificationToasts } from '../../features/notifications/notification-toasts';
 import { AuthService } from '../auth.service';
 import { NotificationStream } from '../notification-stream';
+import { NotificationCenterStore } from '../../features/notifications-center/notification-center.store';
 
 interface NavItem {
   key: string;
@@ -21,6 +22,8 @@ interface NavItem {
 export class AppShell {
   private auth = inject(AuthService);
   protected stream = inject(NotificationStream);
+  /** État partagé des notifications : la cloche, la page Notifications et les compteurs lisent la même source. */
+  protected center = inject(NotificationCenterStore);
 
   /** Dernier élément du fil d'Ariane. */
   readonly title = input('Supervision');
@@ -39,10 +42,10 @@ export class AppShell {
     { key: 'thresholds', icon: 'tune', label: 'Seuils par zone', link: '/thresholds', roles: ['administrateur'] },
     { key: 'telemetry', icon: 'sensors', label: 'Télémétrie & Capteurs', link: '/telemetry' },
     { key: 'alerts', icon: 'warning', label: 'Alertes & Anomalies', link: '/alerts' },
+    { key: 'notifications', icon: 'notifications', label: 'Notifications', link: '/notifications' },
     { key: 'incidents', icon: 'emergency', label: 'Incidents', link: '/incidents' },
     { key: 'interventions', icon: 'engineering', label: 'Interventions' },
     { key: 'reports', icon: 'analytics', label: 'Rapports & Analyses', link: '/reports' },
-    { key: 'notifications', icon: 'notifications', label: 'Notifications' },
     { key: 'observability', icon: 'monitor_heart', label: 'Observabilité', link: '/observability', roles: ['superviseur', 'administrateur'] },
     { key: 'admin', icon: 'admin_panel_settings', label: 'Administration', link: '/administration', roles: ['administrateur'] },
     { key: 'audit', icon: 'history', label: "Journal d'audit", link: '/audit', roles: ['superviseur', 'administrateur'] },
@@ -51,7 +54,7 @@ export class AppShell {
   protected readonly nav: NavItem[] = this.allNav.filter((item) => !item.roles || this.auth.hasAnyRole(item.roles));
 
   protected badge(): string {
-    const n = this.stream.items().length;
+    const n = this.center.unreadCount();
     return n > 9 ? '9+' : String(n);
   }
 

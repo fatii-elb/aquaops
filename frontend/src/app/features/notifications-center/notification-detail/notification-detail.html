@@ -1,0 +1,100 @@
+<article class="flex h-full flex-col" aria-labelledby="notification-title" data-testid="notification-detail">
+  <header class="flex items-start justify-between gap-space-md bg-surface-container-low px-space-xl py-space-lg lg:rounded-t-xl">
+    <div class="flex min-w-0 items-start gap-space-md">
+      <button type="button" data-testid="close-detail" (click)="closed.emit()" aria-label="Retour à la liste"
+        class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-on-surface-variant hover:bg-surface-container-high lg:hidden">
+        <span class="material-symbols-outlined text-[22px]" aria-hidden="true">arrow_back</span>
+      </button>
+      <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary text-on-primary shadow-sm">
+        <span class="material-symbols-outlined text-[24px]" aria-hidden="true">{{ icon() }}</span>
+      </span>
+      <div class="min-w-0">
+        <div class="mb-space-2xs flex flex-wrap items-center gap-space-xs">
+          @if (item().severity; as severity) {
+            <app-severity-badge [severity]="severity" />
+          } @else {
+            <span class="rounded-full bg-surface-container-high px-space-sm py-space-2xs font-label-sm text-label-sm font-semibold text-on-surface-variant" data-testid="severity-unknown">Criticité non précisée</span>
+          }
+          <span class="font-label-sm text-label-sm text-secondary">{{ categoryLabel() }}</span>
+        </div>
+        <h2 id="notification-title" class="font-headline-md text-headline-md text-on-surface">{{ item().title }}</h2>
+      </div>
+    </div>
+    <button type="button" data-testid="detail-toggle-read" (click)="toggleRead.emit(item().key)"
+      class="flex shrink-0 items-center gap-space-xs rounded-lg bg-surface-container-lowest px-space-md py-space-xs font-label-md text-label-md text-on-surface shadow-sm transition-colors hover:bg-surface-container">
+      <span class="material-symbols-outlined text-[18px]" aria-hidden="true">{{ item().read ? 'mark_email_unread' : 'mark_email_read' }}</span>
+      {{ item().read ? 'Marquer comme non lue' : 'Marquer comme lue' }}
+    </button>
+  </header>
+
+  <div class="flex flex-1 flex-col gap-space-xl overflow-y-auto px-space-xl py-space-xl">
+    <p class="font-body-md text-body-md text-on-surface" data-testid="detail-message">{{ item().message }}</p>
+
+    <dl class="grid grid-cols-2 gap-space-md xl:grid-cols-3">
+      <div class="flex flex-col gap-space-2xs rounded-lg bg-surface-container-low p-space-md">
+        <dt class="font-label-sm text-label-sm text-secondary">Date de réception</dt>
+        <dd class="font-label-md text-label-md font-semibold text-on-surface" data-testid="detail-date">{{ exactDate() }}</dd>
+      </div>
+      <div class="flex flex-col gap-space-2xs rounded-lg bg-surface-container-low p-space-md">
+        <dt class="font-label-sm text-label-sm text-secondary">Service source</dt>
+        <dd class="font-label-md text-label-md font-semibold text-on-surface">Service des incidents</dd>
+      </div>
+      <div class="flex flex-col gap-space-2xs rounded-lg bg-surface-container-low p-space-md">
+        <dt class="font-label-sm text-label-sm text-secondary">Zone</dt>
+        <dd class="font-label-md text-label-md font-semibold text-on-surface" data-testid="detail-zone">{{ zoneName() ?? '—' }}</dd>
+      </div>
+      <div class="flex flex-col gap-space-2xs rounded-lg bg-surface-container-low p-space-md">
+        <dt class="font-label-sm text-label-sm text-secondary">Incident</dt>
+        <dd class="font-label-md text-label-md font-semibold text-on-surface" data-testid="detail-incident-id">{{ item().incidentId !== null ? '#' + item().incidentId + ' · ' + status() : '—' }}</dd>
+      </div>
+      <div class="flex flex-col gap-space-2xs rounded-lg bg-surface-container-low p-space-md">
+        <dt class="font-label-sm text-label-sm text-secondary">Destinataire de l'affectation</dt>
+        <dd class="font-label-md text-label-md font-semibold text-on-surface">{{ item().assignee ?? '—' }}</dd>
+      </div>
+      <div class="flex flex-col gap-space-2xs rounded-lg bg-surface-container-low p-space-md">
+        <dt class="font-label-sm text-label-sm text-secondary">Anomalie</dt>
+        <dd class="break-all font-mono-telemetry text-mono-telemetry text-on-surface" data-testid="detail-anomaly-id">{{ item().anomalyId ?? '—' }}</dd>
+      </div>
+    </dl>
+
+    @if (item().incidentId !== null || item().anomalyId) {
+      <div class="flex flex-wrap gap-space-sm">
+        @if (item().incidentId !== null) {
+          <a [routerLink]="['/incidents', item().incidentId]" data-testid="action-incident"
+            class="flex items-center gap-space-xs rounded-lg bg-linear-to-r from-primary to-primary-container px-space-md py-space-sm font-label-md text-label-md text-on-primary shadow-sm transition-all hover:brightness-105">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">open_in_new</span>Consulter l'incident
+          </a>
+        }
+        @if (item().anomalyId) {
+          <a routerLink="/alerts" data-testid="action-anomaly"
+            class="flex items-center gap-space-xs rounded-lg bg-surface-container-low px-space-md py-space-sm font-label-md text-label-md text-on-surface transition-colors hover:bg-surface-container">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">warning</span>Ouvrir Alertes &amp; Anomalies
+          </a>
+        }
+      </div>
+    }
+
+    <section aria-label="Historique de l'incident">
+      <h3 class="mb-space-sm font-label-sm text-label-sm font-bold uppercase tracking-widest text-secondary">Historique de l'incident</h3>
+      @if (related().length > 0) {
+        <ol class="flex flex-col gap-space-xs" data-testid="related">
+          @for (r of related(); track r.key) {
+            <li>
+              <button type="button" (click)="selectRelated.emit(r.key)"
+                class="flex w-full items-center justify-between gap-space-md rounded-lg bg-surface-container-low px-space-md py-space-sm text-left transition-colors hover:bg-surface-container">
+                <span class="truncate font-label-md text-label-md text-on-surface">{{ r.title }}</span>
+                <span class="shrink-0 font-label-sm text-label-sm text-secondary">{{ when(r) }}</span>
+              </button>
+            </li>
+          }
+        </ol>
+      } @else {
+        <p class="rounded-lg bg-surface-container-low px-space-md py-space-md font-body-md text-body-md text-on-surface-variant" data-testid="no-related">Aucune autre notification pour cet incident.</p>
+      }
+    </section>
+
+    <p class="font-label-sm text-label-sm text-secondary" data-testid="local-note">
+      L'état « lu » est enregistré dans ce navigateur : le service des notifications ne le gère pas encore.
+    </p>
+  </div>
+</article>
