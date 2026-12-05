@@ -125,8 +125,12 @@ public class NotificationCenterService {
 
     /* ---------------- etat de lecture ---------------- */
 
-    /** Marque lue (true) ou non lue (false). Vide si la notification n'existe pas ou n'est pas visible. */
-    @Transactional
+    /**
+     * Marque lue (true) ou non lue (false). Vide si la notification n'existe pas ou n'est pas visible.
+     * Idempotent, y compris sous concurrence (T-12) : deux « marquer lu » simultanes (double clic, cloche et page
+     * ouvertes ensemble) se heurtaient a l'index unique (notification, utilisateur) et le second repondait 500.
+     * L'insertion se fait dans sa propre transaction ; un doublon signifie « deja lue » et n'est pas une erreur.
+     */
     public Optional<NotificationDto> setRead(Viewer viewer, long id, boolean read) {
         Optional<NotificationEntity> found = visible(viewer, id);
         if (found.isEmpty()) {
@@ -135,7 +139,11 @@ public class NotificationCenterService {
         NotificationEntity n = found.get();
         if (read) {
             if (reads.findByNotificationIdAndUserId(n.id, viewer.userId()).isEmpty()) {
-                reads.save(new NotificationReadEntity(n.id, viewer.userId(), clock.instant()));
+                try {
+                    reads.saveAndFlush(new NotificationReadEntity(n.id, viewer.userId(), clock.instant()));
+                } catch (DataIntegrityViolationException e) {
+                    log.debug("Notification {} deja marquee lue par une requete concurrente", n.id);
+                }
             }
         } else {
             reads.deleteByNotificationIdAndUserId(n.id, viewer.userId());
@@ -143,8 +151,11 @@ public class NotificationCenterService {
         return Optional.of(NotificationDto.of(n, readAt(viewer, n.id), false));
     }
 
-    /** « Tout marquer comme lu » : seulement ce que l'utilisateur voit, eventuellement restreint par des filtres. */
-    @Transactional
+    /**
+     * « Tout marquer comme lu » : seulement ce que l'utilisateur voit, eventuellement restreint par des filtres.
+     * Chaque lot est enregistre dans sa propre transaction : si une autre requete marque lue une notification du lot
+     * en meme temps, le lot est relu au tour suivant (sans elle) au lieu de faire echouer toute l'action (T-12).
+     */
     public int markAllRead(Viewer viewer, NotificationQuery query) {
         Instant now = clock.instant();
         int updated = 0;
@@ -152,14 +163,17 @@ public class NotificationCenterService {
         // L'ensemble « non lues » diminue a chaque lot : on relit toujours la premiere page.
         Specification<NotificationEntity> unread = spec(viewer, withRead(query, false));
         while (rounds < 1000) {
+            rounds++;
             List<NotificationEntity> batch = notifications.findAll(unread, PageRequest.of(0, 500, Sort.by("id"))).getContent();
             if (batch.isEmpty()) {
                 break;
             }
-            reads.saveAll(batch.stream().map(n -> new NotificationReadEntity(n.id, viewer.userId(), now)).toList());
-            reads.flush();
-            updated += batch.size();
-            rounds++;
+            try {
+                reads.saveAllAndFlush(batch.stream().map(n -> new NotificationReadEntity(n.id, viewer.userId(), now)).toList());
+                updated += batch.size();
+            } catch (DataIntegrityViolationException e) {
+                log.debug("Lot de « tout marquer comme lu » en concurrence avec une autre requete : relu");
+            }
         }
         return updated;
     }
