@@ -69,3 +69,10 @@ export const DEFAULT_QUERY: AnomalyQuery = {
   size: 20,
   sort: { field: 'detectedAt', direction: 'desc' },
 };
+
+/** Fiche renvoyée par GET /api/detection/anomalies/{id} : l'anomalie, la règle qui l'a produite et les mesures qui ont justifié la détection. */
+export interface AnomalyDetails extends Anomaly {
+  ruleId: string | null;
+  ruleVersion: number | null;
+  evidence: Record<string, unknown>;
+}
