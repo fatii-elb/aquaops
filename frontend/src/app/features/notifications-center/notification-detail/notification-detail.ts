@@ -27,8 +27,11 @@ export class NotificationDetail {
   protected readonly status = computed(() => incidentStatusLabel(this.item().incidentStatus));
   protected readonly exactDate = computed(() => {
     const at = this.item().at;
-    return at ? new Date(at).toLocaleString('fr-FR') : 'Non fournie par le service';
+    return at ? new Date(at).toLocaleString('fr-FR') : 'Inconnue';
   });
+  protected readonly sourceLabel = computed(() =>
+    this.item().category === 'ANOMALY_DETECTED' ? 'Service de détection' : 'Service des incidents',
+  );
 
   protected when(item: NotificationItem): string {
     return relativeTime(item.at, this.now());

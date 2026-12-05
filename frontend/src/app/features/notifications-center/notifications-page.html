@@ -10,7 +10,7 @@
         </span>
         <h1 class="font-display-md text-display-md tracking-tight text-on-surface">Notifications</h1>
         <p class="max-w-3xl font-body-md text-body-md text-on-surface-variant">
-          Suivez les événements d'incidents à traiter, par criticité et par date, et gardez le fil des actions engagées.
+          Suivez les anomalies détectées et les événements d'incidents à traiter, par criticité et par date, et gardez le fil des actions engagées.
         </p>
       </div>
       <div class="flex shrink-0 flex-col items-start gap-space-xs lg:items-end">
@@ -117,7 +117,7 @@
           </span>
         }
         <span class="ml-auto flex items-center gap-space-sm" aria-live="polite">
-          <span data-testid="result-count">{{ filtered().length }} résultat{{ filtered().length > 1 ? 's' : '' }}</span>
+          <span data-testid="result-count">{{ total() }} résultat{{ total() > 1 ? 's' : '' }}</span>
           @if (active()) {
             <button type="button" data-testid="reset-filters" (click)="resetFilters()" class="flex items-center gap-space-2xs font-label-md text-label-md text-primary hover:underline">
               <span class="material-symbols-outlined text-[16px]" aria-hidden="true">filter_alt_off</span>Réinitialiser
@@ -127,11 +127,18 @@
       </div>
     </section>
 
+    <!-- Échec d'une action (lu / non lu, tout lire) -->
+    @if (store.actionError(); as err) {
+      <div role="alert" data-testid="action-error" class="flex items-center gap-space-md rounded-xl bg-error-container px-space-xl py-space-sm text-on-error-container">
+        <p class="font-body-md text-body-md">{{ err.message }}</p>
+      </div>
+    }
+
     <!-- Erreur de chargement de l'historique -->
     @if (store.error(); as err) {
       @if (store.items().length > 0) {
         <div role="alert" data-testid="history-error" class="flex items-center justify-between gap-space-md rounded-xl bg-error-container px-space-xl py-space-sm text-on-error-container">
-          <p class="font-body-md text-body-md">{{ err.message }} Les notifications reçues en direct restent affichées.</p>
+          <p class="font-body-md text-body-md">{{ err.message }} Les notifications déjà chargées restent affichées.</p>
           @if (err.retryable) { <button type="button" (click)="store.load()" class="rounded-lg bg-surface-container-lowest px-space-md py-space-xs font-label-md text-label-md text-error shadow-sm">Réessayer</button> }
         </div>
       }
@@ -144,16 +151,16 @@
           <div class="pt-space-lg"><app-state-block kind="loading" [rows]="6" /></div>
         } @else if (store.error() && store.items().length === 0) {
           <div class="pt-space-lg"><app-state-block kind="error" [message]="store.error()!.message" [retryable]="store.error()!.retryable" (retry)="store.load()" /></div>
-        } @else if (store.items().length === 0) {
+        } @else if (total() === 0 && !active()) {
           <app-state-block kind="empty" icon="notifications_off" title="Aucune notification" message="Aucun événement n'a été reçu pour le moment. Les nouvelles notifications apparaîtront ici en temps réel." />
-        } @else if (filtered().length === 0) {
+        } @else if (total() === 0) {
           <app-state-block kind="empty" icon="search_off" title="Aucun résultat" message="Aucune notification ne correspond à la recherche ou aux filtres.">
             <button type="button" (click)="resetFilters()" class="font-label-md text-label-md text-primary hover:underline">Réinitialiser les filtres</button>
           </app-state-block>
         } @else {
           <app-notification-list [groups]="groups()" [selectedKey]="selectedKey()" [now]="now()" [zoneName]="zoneName"
             (selected)="select($event)" (toggleRead)="toggleRead($event)" (move)="move($event)" />
-          <app-pagination [page]="paged().page" [size]="pageSize()" [total]="paged().total" [sizes]="pageSizes" (pageChange)="setPage($event)" (sizeChange)="setPageSize($event)" />
+          <app-pagination [page]="page()" [size]="pageSize()" [total]="total()" [sizes]="pageSizes" (pageChange)="setPage($event)" (sizeChange)="setPageSize($event)" />
         }
       </div>
 

@@ -19,7 +19,7 @@ import {
   ReadTab,
   SeverityFilter,
 } from './notification.model';
-import { applyFilters, groupByDay, hasActiveFilters, paginateItems } from './notification.rules';
+import { groupByDay, hasActiveFilters } from './notification.rules';
 
 interface Chip {
   key: string;
@@ -31,6 +31,7 @@ const PERIOD_LABELS: Record<Period, string> = { all: 'Toute la période', today:
 /**
  * Centre de notifications : en-tête opérationnel, indicateurs, filtres et vue maître-détail.
  * Lit uniquement le store partagé (même état que la cloche) ; ne parle jamais directement à une API.
+ * Filtres, tri et pagination sont appliqués par le service (T-11).
  */
 @Component({
   selector: 'app-notifications-page',
@@ -45,7 +46,7 @@ export class NotificationsPage implements OnInit {
   private host = inject(ElementRef<HTMLElement>);
   private destroyRef = inject(DestroyRef);
 
-  protected readonly categories = Object.entries(CATEGORY_LABELS) as Array<[CategoryKey, string]>;
+  protected readonly categories = (Object.entries(CATEGORY_LABELS) as Array<[CategoryKey, string]>).filter(([k]) => k !== 'OTHER');
   protected readonly periods = Object.entries(PERIOD_LABELS) as Array<[Period, string]>;
   protected readonly severities = Object.entries(SEVERITY_LABELS).reverse() as Array<[SeverityFilter, string]>;
   protected readonly severityLabels: Record<string, string> = { ...SEVERITY_LABELS, unknown: 'Non précisée' };
@@ -59,33 +60,27 @@ export class NotificationsPage implements OnInit {
 
   protected readonly zoneName = (id: number): string => this.zones.name(id);
 
-  protected readonly filtered = computed(() => applyFilters(this.store.items(), this.filters(), this.now(), this.zoneName));
-  protected readonly paged = computed(() => paginateItems(this.filtered(), this.page(), this.pageSize()));
-  protected readonly groups = computed(() => groupByDay(this.paged().items, this.now(), this.filters().order));
+  protected readonly total = computed(() => this.store.totalElements());
+  protected readonly groups = computed(() => groupByDay(this.store.items(), this.now(), this.filters().order));
   protected readonly active = computed(() => hasActiveFilters(this.filters()));
 
   protected readonly selected = computed(() => {
     const key = this.selectedKey();
-    return key === null ? null : (this.store.items().find((n) => n.key === key) ?? null);
-  });
-  protected readonly related = computed(() => {
-    const sel = this.selected();
-    if (!sel || sel.incidentId === null) {
-      return [];
+    if (key === null) {
+      return null;
     }
-    return this.store.items().filter((n) => n.incidentId === sel.incidentId && n.key !== sel.key).sort((a, b) => a.index - b.index);
+    const opened = this.store.opened();
+    return opened?.key === key ? opened : (this.store.items().find((n) => n.key === key) ?? null);
   });
+  protected readonly related = computed(() => this.store.related());
 
-  /** Zones présentes dans les notifications, pour le filtre. */
-  protected readonly zoneOptions = computed(() => {
-    const ids = new Set<number>();
-    for (const n of this.store.items()) {
-      if (n.zoneId !== null) {
-        ids.add(n.zoneId);
-      }
-    }
-    return [...ids].sort((a, b) => a - b).map((id) => ({ id, name: this.zoneName(id) }));
-  });
+  /** Zones du service des actifs, pour le filtre. */
+  protected readonly zoneOptions = computed(() =>
+    this.zones
+      .zones()
+      .map((z) => ({ id: z.id, name: z.name }))
+      .sort((a, b) => a.id - b.id),
+  );
 
   protected readonly chips = computed<Chip[]>(() => {
     const f = this.filters();
@@ -101,23 +96,29 @@ export class NotificationsPage implements OnInit {
 
   ngOnInit(): void {
     this.zones.load();
-    this.store.load();
+    this.reload();
     // Horodatages relatifs : mis à jour toutes les 30 s sans recharger les données.
     interval(30_000).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => this.now.set(Date.now()));
     // Ouverture depuis la cloche : /notifications?n=<identifiant>
     this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((params) => {
       const key = params.get('n');
       if (key) {
-        this.selectedKey.set(key);
+        this.select(key);
       }
     });
   }
 
   /* ---- filtres ---- */
 
+  /** Envoie filtres et page au store, qui interroge le service. */
+  private reload(): void {
+    this.store.query(this.filters(), this.page(), this.pageSize());
+  }
+
   private patch(patch: Partial<NotificationFilters>): void {
     this.filters.update((f) => ({ ...f, ...patch }));
     this.page.set(0);
+    this.reload();
   }
 
   protected setQuery(value: string): void {
@@ -151,6 +152,7 @@ export class NotificationsPage implements OnInit {
   protected resetFilters(): void {
     this.filters.update((f) => ({ ...NO_FILTERS, order: f.order }));
     this.page.set(0);
+    this.reload();
   }
 
   protected removeChip(key: string): void {
@@ -169,12 +171,18 @@ export class NotificationsPage implements OnInit {
   protected applyKpi(kind: 'total' | 'unread' | 'critical' | 'read'): void {
     this.filters.set({ ...NO_FILTERS, order: this.filters().order, tab: kind === 'unread' ? 'unread' : kind === 'read' ? 'read' : 'all', severity: kind === 'critical' ? 'CRITICAL' : null });
     this.page.set(0);
+    this.reload();
   }
 
   /* ---- sélection et lecture ---- */
 
   protected select(key: string): void {
     this.selectedKey.set(key);
+    const id = Number(key);
+    if (Number.isInteger(id) && id > 0) {
+      // Détail complet (événement d'origine) et historique de l'incident lié.
+      this.store.open(id);
+    }
   }
 
   protected closeDetail(): void {
@@ -182,7 +190,7 @@ export class NotificationsPage implements OnInit {
   }
 
   protected toggleRead(key: string): void {
-    const item = this.store.items().find((n) => n.key === key);
+    const item = this.store.items().find((n) => n.key === key) ?? (this.selected()?.key === key ? this.selected() : null) ?? this.related().find((n) => n.key === key);
     if (item) {
       this.store.setRead(key, !item.read);
     }
@@ -203,7 +211,7 @@ export class NotificationsPage implements OnInit {
           ? flat.length - 1
           : Math.min(flat.length - 1, Math.max(0, (current < 0 ? (direction > 0 ? -1 : flat.length) : current) + direction));
     const target = flat[next];
-    this.selectedKey.set(target.key);
+    this.select(target.key);
     queueMicrotask(() => this.focusItem(target.key));
   }
 
@@ -214,11 +222,13 @@ export class NotificationsPage implements OnInit {
 
   protected setPage(page: number): void {
     this.page.set(page);
+    this.reload();
   }
 
   protected setPageSize(size: number): void {
     this.pageSize.set(size);
     this.page.set(0);
+    this.reload();
   }
 
   protected time(date: Date): string {

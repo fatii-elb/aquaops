@@ -1,170 +1,176 @@
 import { provideHttpClient } from '@angular/common/http';
-import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { HttpTestingController, TestRequest, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { AuthService } from '../../core/auth.service';
-import { EVENT_SOURCE_FACTORY, NotificationStream } from '../../core/notification-stream';
+import { NotificationStream } from '../../core/notification-stream';
 import { NotificationCenterStore } from './notification-center.store';
-import { INCIDENTS, RAW } from './notification.fixtures';
+import { counts, dto, page, sample } from './notification.fixtures';
+import { NO_FILTERS } from './notification.model';
 
-class FakeSource {
-  onopen: ((e: Event) => void) | null = null;
-  onerror: ((e: Event) => void) | null = null;
-  onmessage: ((e: MessageEvent) => void) | null = null;
-  close(): void {}
-  push(data: string): void {
-    this.onmessage?.({ data } as MessageEvent);
-  }
-}
+const NOW = Date.now();
+const iso = (offsetMs: number) => new Date(NOW + offsetMs).toISOString();
+const LIST = '/api/notifications';
 
 describe('NotificationCenterStore', () => {
   let http: HttpTestingController;
   let store: NotificationCenterStore;
-  let source: FakeSource;
+  let stream: NotificationStream;
 
   beforeEach(() => {
-    localStorage.clear();
-    source = new FakeSource();
-    TestBed.configureTestingModule({
-      providers: [
-        provideHttpClient(),
-        provideHttpClientTesting(),
-        { provide: AuthService, useValue: { username: 'alice', hasAnyRole: () => true, logout() {} } },
-        { provide: EVENT_SOURCE_FACTORY, useValue: () => source },
-      ],
-    });
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] });
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
     http = TestBed.inject(HttpTestingController);
+    stream = TestBed.inject(NotificationStream);
     store = TestBed.inject(NotificationCenterStore);
-    TestBed.inject(NotificationStream).start();
+    // Ouverture du flux : la cloche relit le résumé et les dernières notifications.
+    stream.opened$.next();
+    vi.advanceTimersByTime(300);
   });
+
   afterEach(() => {
-    TestBed.inject(NotificationStream).stop();
     vi.useRealTimers();
   });
 
-  const flushLoad = (list: string[] = [RAW.created42, RAW.assigned41], incidents = INCIDENTS) => {
-    http.expectOne('/api/notifications/list').flush(list);
-    http.expectOne('/api/incidents').flush(incidents);
-  };
+  /** Répond au résumé et à l'aperçu de la cloche (5 dernières). */
+  function answerStartup(summary = counts({ total: 4, unread: 3, read: 1, critical: 1, criticalUnread: 1 }), recent = sample(iso)): void {
+    http.expectOne(`${LIST}/summary`).flush(summary);
+    http.expectOne((r) => r.url === LIST && r.params.get('size') === '5').flush(page(recent));
+  }
 
-  it('accumule les messages reçus en direct sans aucune requête, et compte les non lus', () => {
-    source.push(RAW.created42);
-    source.push(RAW.unknown);
-    expect(store.items()).toHaveLength(2);
-    expect(store.unreadCount()).toBe(2);
-    expect(store.loaded()).toBe(false);
-    http.expectNone(() => true);
+  const listRequest = (): TestRequest => http.expectOne((r) => r.url === LIST && r.params.get('size') !== '5');
+
+  const live = (n: Parameters<typeof dto>[0]) => stream.received$.next({ id: 1, text: n.title ?? '', severity: 'info', incidentId: null, receivedAt: iso(0), dto: dto(n) });
+
+  it('à l’ouverture du flux : résumé et dernières notifications pour la cloche', () => {
+    answerStartup();
+    expect(store.unreadCount()).toBe(3);
+    expect(store.counts().critical).toBe(1);
+    expect(store.latest(2).map((n) => n.id)).toEqual([104, 103]);
+    http.verify();
   });
 
-  it('charge l’historique du service et les incidents, et enrichit les notifications', () => {
-    store.load();
-    expect(store.loading()).toBe(true);
-    flushLoad();
+  it('charge la page demandée avec les filtres traduits en paramètres', () => {
+    answerStartup();
+    store.query({ ...NO_FILTERS, tab: 'unread', severity: 'CRITICAL', zoneId: 3, query: 'fuite' }, 1, 10);
+    const req = listRequest();
+    expect(req.request.params.get('page')).toBe('1');
+    expect(req.request.params.get('size')).toBe('10');
+    expect(req.request.params.get('read')).toBe('false');
+    expect(req.request.params.get('severity')).toBe('CRITICAL');
+    expect(req.request.params.get('zoneId')).toBe('3');
+    expect(req.request.params.get('q')).toBe('fuite');
+    req.flush(page(sample(iso).slice(0, 2), 12, 1, 10));
+    expect(store.items().map((n) => n.id)).toEqual([104, 103]);
+    expect(store.totalElements()).toBe(12);
+    expect(store.loaded()).toBe(true);
     expect(store.loading()).toBe(false);
-    expect(store.loaded()).toBe(true);
     expect(store.lastSync()).not.toBeNull();
-    expect(store.items()).toHaveLength(2);
-    expect(store.items()[0]).toMatchObject({ incidentId: 42, severity: 'CRITICAL', zoneId: 3, anomalyId: 'anom-42' });
-    expect(store.counts()).toEqual({ total: 2, unread: 2, read: 0, critical: 1 });
   });
 
-  it('un message vu en direct n’est pas dupliqué après chargement et reçoit sa date', () => {
-    source.push(RAW.assigned41);
+  it('un échec garde les notifications déjà affichées et expose l’erreur ; un succès l’efface', () => {
+    answerStartup();
     store.load();
-    flushLoad([RAW.created42, RAW.assigned41]);
-    expect(store.items()).toHaveLength(2);
-    expect(store.items()[1].at).not.toBeNull();
-    expect(store.items()[0].at).toBeNull();
-  });
-
-  it('un échec de l’historique garde les messages reçus en direct et expose l’erreur', () => {
-    source.push(RAW.created42);
+    listRequest().flush(page(sample(iso)));
     store.load();
-    http.expectOne('/api/notifications/list').flush({}, { status: 503, statusText: 'Unavailable' });
-    http.expectOne('/api/incidents').flush(INCIDENTS);
-    expect(store.error()?.kind).toBe('server');
-    expect(store.loaded()).toBe(false);
-    expect(store.items()).toHaveLength(1);
-  });
-
-  it('un échec du service des incidents n’empêche pas l’affichage (criticité inconnue)', () => {
+    listRequest().flush({}, { status: 503, statusText: 'indisponible' });
+    expect(store.items()).toHaveLength(4);
+    expect(store.error()).not.toBeNull();
+    expect(store.loading()).toBe(false);
     store.load();
-    http.expectOne('/api/notifications/list').flush([RAW.created42]);
-    http.expectOne('/api/incidents').flush({}, { status: 500, statusText: 'Error' });
-    expect(store.loaded()).toBe(true);
+    listRequest().flush(page(sample(iso)));
     expect(store.error()).toBeNull();
-    expect(store.items()[0].severity).toBeNull();
   });
 
-  it('un rechargement réussi efface l’erreur et conserve les données si les incidents échouent ensuite', () => {
+  it('annule la requête devenue inutile quand les filtres changent', () => {
+    answerStartup();
     store.load();
-    flushLoad();
-    store.load();
-    http.expectOne('/api/notifications/list').flush([RAW.created42]);
-    http.expectOne('/api/incidents').flush({}, { status: 500, statusText: 'Error' });
-    expect(store.items()[0].severity).toBe('CRITICAL'); // incidents précédents conservés
+    store.query({ ...NO_FILTERS, zoneId: 2 }, 0, 20);
+    const reqs = http.match((r) => r.url === LIST && r.params.get('size') === '20');
+    expect(reqs).toHaveLength(2);
+    expect(reqs[0].cancelled).toBe(true);
+    reqs[1].flush(page([sample(iso)[1]]));
+    expect(store.items().map((n) => n.id)).toEqual([103]);
   });
 
-  it('annule la requête devenue inutile quand on recharge', () => {
+  it('une notification reçue en direct met à jour la cloche, les compteurs et la première page', () => {
+    answerStartup();
     store.load();
-    const firstRequests = http.match(() => true); // on les retire de la file : elles seront annulées
-    store.load();
-    expect(firstRequests.map((r) => r.cancelled)).toEqual([true, true]);
-    flushLoad();
-    expect(store.loaded()).toBe(true);
+    listRequest().flush(page(sample(iso)));
+    live({ id: 200, severity: 'CRITICAL', title: 'Nouvel incident #50', occurredAt: iso(0) });
+    expect(store.items()[0].id).toBe(200);
+    expect(store.totalElements()).toBe(5);
+    expect(store.latest(1)[0].id).toBe(200);
+    expect(store.unreadCount()).toBe(4);
+    expect(store.counts().critical).toBe(2);
+    // Une rafale ne relit les compteurs exacts qu'une fois
+    live({ id: 201, occurredAt: iso(0) });
+    vi.advanceTimersByTime(400);
+    http.expectOne(`${LIST}/summary`).flush(counts({ total: 6, unread: 5 }));
+    http.expectOne((r) => r.url === LIST && r.params.get('size') === '5').flush(page([]));
+    expect(store.unreadCount()).toBe(5);
+    http.verify();
   });
 
-  it('marque comme lu et non lu, et conserve l’état dans le navigateur', () => {
-    store.load();
-    flushLoad();
-    const key = store.items()[0].key;
-    store.setRead(key, true);
-    expect(store.items()[0].read).toBe(true);
-    expect(store.unreadCount()).toBe(1);
-    expect(JSON.parse(localStorage.getItem('aquaops.notifications.read.alice') ?? '[]')).toEqual([key]);
+  it('une notification en direct qui ne correspond pas aux filtres n’entre pas dans la liste', () => {
+    answerStartup();
+    store.query({ ...NO_FILTERS, zoneId: 2 }, 0, 20);
+    listRequest().flush(page([sample(iso)[1]]));
+    live({ id: 300, zoneId: 3, occurredAt: iso(0) });
+    expect(store.items().map((n) => n.id)).toEqual([103]);
+    expect(store.latest(1)[0].id).toBe(300);
+  });
 
-    store.setRead(key, false);
-    expect(store.unreadCount()).toBe(2);
-    expect(JSON.parse(localStorage.getItem('aquaops.notifications.read.alice') ?? '[]')).toEqual([]);
+  it('marque comme lu puis non lu, avec mise à jour immédiate des compteurs', () => {
+    answerStartup();
+    store.load();
+    listRequest().flush(page(sample(iso)));
+    store.setRead('101', true);
+    expect(store.items().find((n) => n.id === 101)!.read).toBe(true);
+    expect(store.counts().unread).toBe(2);
+    expect(store.counts().criticalUnread).toBe(0);
+    const put = http.expectOne(`${LIST}/101/read`);
+    expect(put.request.method).toBe('PUT');
+    put.flush(dto({ id: 101, read: true }));
+    store.setRead('101', false);
+    const del = http.expectOne(`${LIST}/101/read`);
+    expect(del.request.method).toBe('DELETE');
+    del.flush(dto({ id: 101 }));
+    expect(store.items().find((n) => n.id === 101)!.read).toBe(false);
+    expect(store.counts().unread).toBe(3);
+  });
+
+  it('annule la lecture si le service la refuse et signale l’erreur', () => {
+    answerStartup();
+    store.load();
+    listRequest().flush(page(sample(iso)));
+    store.setRead('103', true);
+    http.expectOne(`${LIST}/103/read`).flush({}, { status: 500, statusText: 'erreur' });
+    expect(store.items().find((n) => n.id === 103)!.read).toBe(false);
+    expect(store.counts().unread).toBe(3);
+    expect(store.actionError()).not.toBeNull();
   });
 
   it('tout marquer comme lu', () => {
+    answerStartup();
     store.load();
-    flushLoad();
-    source.push(RAW.closed37);
+    listRequest().flush(page(sample(iso)));
     store.markAllRead();
+    const req = http.expectOne(`${LIST}/read-all`);
+    expect(req.request.method).toBe('POST');
+    req.flush({ updated: 3 });
+    expect(store.items().every((n) => n.read)).toBe(true);
+    expect(store.recent().every((n) => n.read)).toBe(true);
     expect(store.unreadCount()).toBe(0);
-    expect(store.counts().read).toBe(3);
   });
 
-  it('l’état de lecture survit à un nouveau store du même utilisateur', () => {
-    store.load();
-    flushLoad();
-    store.markAllRead();
-    const stored = localStorage.getItem('aquaops.notifications.read.alice');
-    expect(stored).not.toBeNull();
-    expect(JSON.parse(stored!)).toHaveLength(2);
-  });
-
-  it('une nouvelle notification met à jour les incidents après un court délai, une seule fois pour une rafale', () => {
-    vi.useFakeTimers();
-    store.load();
-    flushLoad();
-    source.push(RAW.closed37);
-    source.push(RAW.resolved39);
-    source.push(RAW.unknown);
-    http.expectNone('/api/incidents');
-    vi.advanceTimersByTime(800);
-    const req = http.expectOne('/api/incidents');
-    req.flush(INCIDENTS);
-    http.expectNone('/api/incidents');
-    http.expectNone('/api/notifications/list');
-  });
-
-  it('aperçu de la cloche : les plus récentes d’abord', () => {
-    source.push(RAW.created42);
-    source.push(RAW.assigned41);
-    source.push(RAW.closed37);
-    expect(store.latest(2).map((n) => n.incidentId)).toEqual([37, 41]);
+  it('ouvre une notification avec son détail et l’historique de son incident', () => {
+    answerStartup();
+    store.open(101);
+    http.expectOne(`${LIST}/101`).flush(dto({ id: 101, incidentId: 42, payload: '{"eventVersion":"1"}' }));
+    const related = http.expectOne((r) => r.url === LIST && r.params.get('incidentId') === '42');
+    expect(related.request.params.get('sort')).toBe('occurredAt,asc');
+    related.flush(page([dto({ id: 101, incidentId: 42 }), dto({ id: 102, incidentId: 42 })]));
+    expect(store.opened()!.payload).toBe('{"eventVersion":"1"}');
+    expect(store.related().map((n) => n.id)).toEqual([102]);
   });
 });

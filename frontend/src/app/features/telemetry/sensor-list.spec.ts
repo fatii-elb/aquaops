@@ -71,6 +71,7 @@ describe('SensorList', () => {
             toasts: signal([]),
             tick: signal(0),
             received$: new Subject(),
+            opened$: new Subject(),
             retryInMs: signal(null),
             start: vi.fn(),
             dismiss: vi.fn(),

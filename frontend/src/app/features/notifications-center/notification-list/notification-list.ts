@@ -43,7 +43,7 @@ export class NotificationList {
   }
 
   protected exact(item: NotificationItem): string {
-    return item.at ? new Date(item.at).toLocaleString('fr-FR') : 'Date non fournie par le service';
+    return item.at ? new Date(item.at).toLocaleString('fr-FR') : 'Date inconnue';
   }
 
   protected label(item: NotificationItem): string {

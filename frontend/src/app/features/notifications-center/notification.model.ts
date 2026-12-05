@@ -1,15 +1,16 @@
 import { Severity } from '../../shared/badges/badge-labels';
 
-/** Types d'événements d'incident (contrat incident-events.v1) que le service des notifications relaie. */
+/** Types de notification du service (événements d'incident incident-events.v1 et anomalies anomaly-detected.v1). */
 export type EventType =
   | 'INCIDENT_CREATED'
   | 'INCIDENT_CONFIRMED'
   | 'INCIDENT_ASSIGNED'
   | 'INCIDENT_STATUS_CHANGED'
   | 'INCIDENT_RESOLVED'
-  | 'INCIDENT_CLOSED';
+  | 'INCIDENT_CLOSED'
+  | 'ANOMALY_DETECTED';
 
-/** Catégorie affichée dans le filtre : le type d'événement, ou « autre » pour un message non reconnu. */
+/** Catégorie affichée : le type de notification, ou « autre » pour un type que cette version ne connaît pas. */
 export type CategoryKey = EventType | 'OTHER';
 
 export const CATEGORY_LABELS: Record<CategoryKey, string> = {
@@ -19,6 +20,7 @@ export const CATEGORY_LABELS: Record<CategoryKey, string> = {
   INCIDENT_STATUS_CHANGED: "Changement d'état",
   INCIDENT_RESOLVED: 'Résolution',
   INCIDENT_CLOSED: 'Clôture',
+  ANOMALY_DETECTED: 'Anomalie détectée',
   OTHER: 'Autre',
 };
 
@@ -29,6 +31,7 @@ export const CATEGORY_ICONS: Record<CategoryKey, string> = {
   INCIDENT_STATUS_CHANGED: 'sync',
   INCIDENT_RESOLVED: 'task_alt',
   INCIDENT_CLOSED: 'lock',
+  ANOMALY_DETECTED: 'warning',
   OTHER: 'notifications',
 };
 
@@ -36,23 +39,46 @@ export const CATEGORY_ICONS: Record<CategoryKey, string> = {
 export type SeverityFilter = Severity | 'unknown';
 
 export interface NotificationItem {
-  /** Identifiant stable (empreinte du message + rang parmi les messages identiques) : sert à l'état de lecture. */
+  /** Identifiant de la notification côté service, en texte (sélection, lien ?n=). */
   key: string;
-  raw: string;
+  id: number;
   title: string;
   message: string;
   category: CategoryKey;
   severity: Severity | null;
-  /** Date de réception ou d'événement ISO ; nulle quand le service ne la fournit pas. */
+  /** Horodatage de l'événement (ISO). */
   at: string | null;
   zoneId: number | null;
   incidentId: number | null;
   anomalyId: string | null;
+  sensorId: number | null;
   incidentStatus: string | null;
   assignee: string | null;
+  actor: string | null;
   read: boolean;
-  /** Rang d'arrivée dans la liste du service (départage les messages sans date). */
-  index: number;
+  /** Événement d'origine (JSON), fourni par le détail. */
+  payload: string | null;
+}
+
+/** Indicateurs du résumé (GET /api/notifications/summary). */
+export interface NotificationCounts {
+  total: number;
+  unread: number;
+  read: number;
+  critical: number;
+  criticalUnread: number;
+  last24h: number;
+}
+
+export const EMPTY_COUNTS: NotificationCounts = { total: 0, unread: 0, read: 0, critical: 0, criticalUnread: 0, last24h: 0 };
+
+/** Page renvoyée par GET /api/notifications. */
+export interface NotificationPageDto<T> {
+  content: T[];
+  page: number;
+  size: number;
+  totalElements: number;
+  totalPages: number;
 }
 
 export type ReadTab = 'all' | 'unread' | 'read';
@@ -85,7 +111,7 @@ export const GROUP_LABELS: Record<GroupKey, string> = {
   yesterday: 'Hier',
   week: 'Cette semaine',
   older: 'Plus anciennes',
-  undated: 'Date non fournie par le service',
+  undated: 'Date inconnue',
 };
 
 export interface NotificationGroup {

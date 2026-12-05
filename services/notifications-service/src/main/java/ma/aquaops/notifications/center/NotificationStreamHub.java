@@ -13,13 +13,12 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 /**
  * Clients connectes au flux temps reel. Chaque client ne recoit que les notifications qu'il a le droit de voir.
  * L'identifiant SSE de chaque message est celui de la notification : le navigateur le renvoie (Last-Event-ID)
- * pour reprendre la ou il s'etait arrete.
+ * pour reprendre la ou il s'etait arrete. Messages sans nom d'evenement : recus par EventSource.onmessage.
  */
 @Component
 public class NotificationStreamHub {
 
     private static final Logger log = LoggerFactory.getLogger(NotificationStreamHub.class);
-    public static final String EVENT_NAME = "notification";
 
     private record Client(SseEmitter emitter, Viewer viewer) {
     }
@@ -39,7 +38,7 @@ public class NotificationStreamHub {
     /** Envoie une notification precise (reprise apres reconnexion). */
     public boolean send(SseEmitter emitter, NotificationDto dto) {
         try {
-            emitter.send(SseEmitter.event().id(String.valueOf(dto.id())).name(EVENT_NAME).data(dto, MediaType.APPLICATION_JSON));
+            emitter.send(SseEmitter.event().id(String.valueOf(dto.id())).data(dto, MediaType.APPLICATION_JSON));
             return true;
         } catch (IOException | IllegalStateException e) {
             return false;

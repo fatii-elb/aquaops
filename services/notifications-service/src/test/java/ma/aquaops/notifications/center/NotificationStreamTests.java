@@ -78,7 +78,7 @@ class NotificationStreamTests {
         NotificationEntity n = incident(501, "tech1");
 
         String opStream = op.getResponse().getContentAsString();
-        assertThat(opStream).contains("id:" + n.id).contains("event:notification").contains("\"incidentId\":501");
+        assertThat(opStream).contains("id:" + n.id).contains("\"incidentId\":501");
         assertThat(tech.getResponse().getContentAsString()).doesNotContain("\"incidentId\":501");
     }
 

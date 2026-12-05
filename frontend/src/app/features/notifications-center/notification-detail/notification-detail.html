@@ -32,12 +32,12 @@
 
     <dl class="grid grid-cols-2 gap-space-md xl:grid-cols-3">
       <div class="flex flex-col gap-space-2xs rounded-lg bg-surface-container-low p-space-md">
-        <dt class="font-label-sm text-label-sm text-secondary">Date de réception</dt>
+        <dt class="font-label-sm text-label-sm text-secondary">Date de l'événement</dt>
         <dd class="font-label-md text-label-md font-semibold text-on-surface" data-testid="detail-date">{{ exactDate() }}</dd>
       </div>
       <div class="flex flex-col gap-space-2xs rounded-lg bg-surface-container-low p-space-md">
         <dt class="font-label-sm text-label-sm text-secondary">Service source</dt>
-        <dd class="font-label-md text-label-md font-semibold text-on-surface">Service des incidents</dd>
+        <dd class="font-label-md text-label-md font-semibold text-on-surface" data-testid="detail-source">{{ sourceLabel() }}</dd>
       </div>
       <div class="flex flex-col gap-space-2xs rounded-lg bg-surface-container-low p-space-md">
         <dt class="font-label-sm text-label-sm text-secondary">Zone</dt>
@@ -50,6 +50,14 @@
       <div class="flex flex-col gap-space-2xs rounded-lg bg-surface-container-low p-space-md">
         <dt class="font-label-sm text-label-sm text-secondary">Destinataire de l'affectation</dt>
         <dd class="font-label-md text-label-md font-semibold text-on-surface">{{ item().assignee ?? '—' }}</dd>
+      </div>
+      <div class="flex flex-col gap-space-2xs rounded-lg bg-surface-container-low p-space-md">
+        <dt class="font-label-sm text-label-sm text-secondary">Auteur de l'action</dt>
+        <dd class="font-label-md text-label-md font-semibold text-on-surface" data-testid="detail-actor">{{ item().actor ?? '—' }}</dd>
+      </div>
+      <div class="flex flex-col gap-space-2xs rounded-lg bg-surface-container-low p-space-md">
+        <dt class="font-label-sm text-label-sm text-secondary">Capteur</dt>
+        <dd class="font-label-md text-label-md font-semibold text-on-surface">{{ item().sensorId ?? '—' }}</dd>
       </div>
       <div class="flex flex-col gap-space-2xs rounded-lg bg-surface-container-low p-space-md">
         <dt class="font-label-sm text-label-sm text-secondary">Anomalie</dt>
@@ -93,8 +101,11 @@
       }
     </section>
 
-    <p class="font-label-sm text-label-sm text-secondary" data-testid="local-note">
-      L'état « lu » est enregistré dans ce navigateur : le service des notifications ne le gère pas encore.
-    </p>
+    @if (item().payload; as payload) {
+      <details class="rounded-lg bg-surface-container-low px-space-md py-space-sm" data-testid="detail-payload">
+        <summary class="cursor-pointer font-label-md text-label-md text-on-surface">Événement d'origine</summary>
+        <pre class="mt-space-sm overflow-x-auto whitespace-pre-wrap break-all font-mono-telemetry text-mono-telemetry text-on-surface-variant">{{ payload }}</pre>
+      </details>
+    }
   </div>
 </article>

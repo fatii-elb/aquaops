@@ -120,7 +120,7 @@
           @if (bellOpen()) {
             <div class="absolute right-0 top-12 z-50 w-96 max-w-[90vw] rounded-xl bg-surface-container-lowest p-space-md shadow-2xl" role="dialog" aria-label="Dernières notifications">
               <p class="mb-space-sm font-label-sm text-label-sm font-bold uppercase tracking-wider text-secondary">Dernières notifications</p>
-              @if (center.items().length === 0) {
+              @if (center.recent().length === 0) {
                 <p class="font-body-sm text-body-sm text-secondary" data-testid="bell-empty">Aucune notification reçue pour le moment.</p>
               }
               <ul class="flex max-h-80 flex-col gap-space-xs overflow-y-auto">
