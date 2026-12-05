@@ -29,6 +29,30 @@
       </div>
     </section>
 
+    <!-- Indicateurs (GET /api/incidents/stats) -->
+    <section class="grid grid-cols-2 gap-space-sm md:grid-cols-5" aria-label="Indicateurs des incidents" data-testid="kpis">
+      <div class="rounded-xl bg-surface-container-lowest p-space-md shadow-sm">
+        <p class="font-label-sm text-label-sm font-semibold uppercase text-secondary">Actifs</p>
+        <p class="font-metric-value text-metric-value font-bold text-on-surface" data-testid="kpi-active">{{ stats()?.active ?? '—' }}</p>
+      </div>
+      <div class="rounded-xl bg-surface-container-lowest p-space-md shadow-sm">
+        <p class="font-label-sm text-label-sm font-semibold uppercase text-secondary">Critiques</p>
+        <p class="font-metric-value text-metric-value font-bold text-error" data-testid="kpi-critical">{{ stats()?.critical ?? '—' }}</p>
+      </div>
+      <div class="rounded-xl bg-surface-container-lowest p-space-md shadow-sm">
+        <p class="font-label-sm text-label-sm font-semibold uppercase text-secondary">Non affectés</p>
+        <p class="font-metric-value text-metric-value font-bold text-on-surface" data-testid="kpi-unassigned">{{ stats()?.unassigned ?? '—' }}</p>
+      </div>
+      <div class="rounded-xl bg-surface-container-lowest p-space-md shadow-sm">
+        <p class="font-label-sm text-label-sm font-semibold uppercase text-secondary">Résolus</p>
+        <p class="font-metric-value text-metric-value font-bold text-on-surface" data-testid="kpi-resolved">{{ stats()?.resolved ?? '—' }}</p>
+      </div>
+      <div class="rounded-xl bg-surface-container-lowest p-space-md shadow-sm">
+        <p class="font-label-sm text-label-sm font-semibold uppercase text-secondary">Temps moyen de résolution</p>
+        <p class="font-metric-value text-metric-value font-bold text-on-surface" data-testid="kpi-mean">{{ formatDuration(stats()?.meanResolutionSeconds ?? null) }}</p>
+      </div>
+    </section>
+
     <!-- Pipeline -->
     <section class="rounded-xl bg-surface-container-lowest p-space-lg shadow-sm" aria-label="Pipeline des incidents">
       <div class="mb-space-sm flex items-center justify-between">
@@ -72,6 +96,20 @@
             <input #q id="incident-search" type="text" placeholder="Filtrer par code, zone, type, technicien..."
               class="w-full rounded-lg bg-surface-container-low py-2 pl-9 pr-4 font-body-sm text-body-sm text-on-surface shadow-sm placeholder:text-secondary focus:bg-surface-container-lowest focus:outline-none"
               [value]="query()" (input)="query.set(q.value)" />
+          </div>
+          <div class="flex flex-wrap items-center gap-space-sm">
+            <button type="button" data-testid="filter-unassigned" [attr.aria-pressed]="unassignedOnly()" (click)="toggleUnassigned()"
+              class="rounded-full px-space-sm py-1 font-label-sm text-label-sm font-semibold {{ unassignedOnly() ? 'bg-primary text-on-primary' : 'bg-surface-container-low text-on-surface-variant hover:bg-surface-container-high' }}">
+              Non affectés
+            </button>
+            <label for="zone-filter" class="sr-only">Filtrer par zone</label>
+            <select #z id="zone-filter" data-testid="filter-zone" (change)="setZone(z.value)"
+              class="rounded-lg bg-surface-container-low px-space-sm py-1 font-label-sm text-label-sm text-on-surface focus:outline-none">
+              <option value="">Toutes les zones</option>
+              @for (id of zoneOptions(); track id) {
+                <option [value]="id" [selected]="zoneFilter() === id">{{ zones.name(id) }}</option>
+              }
+            </select>
           </div>
           <div class="flex items-center gap-space-2xs overflow-x-auto pb-1">
             <button type="button" data-priority="ALL" (click)="setPriority('')"

@@ -184,3 +184,18 @@ export function formatTime(iso: string | null): string {
   const d = new Date(iso);
   return Number.isNaN(d.getTime()) ? '—' : d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
 }
+
+/** Durée lisible à partir de secondes : « 45 s », « 10 min », « 1 h 15 min ». Tiret si inconnue. */
+export function formatDuration(seconds: number | null): string {
+  if (seconds === null || seconds < 0) {
+    return '—';
+  }
+  if (seconds < 60) {
+    return seconds + ' s';
+  }
+  const minutes = Math.round(seconds / 60);
+  if (minutes < 60) {
+    return minutes + ' min';
+  }
+  return Math.floor(minutes / 60) + ' h ' + String(minutes % 60).padStart(2, '0') + ' min';
+}
