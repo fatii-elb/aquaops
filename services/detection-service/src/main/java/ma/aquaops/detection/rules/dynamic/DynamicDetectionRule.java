@@ -357,7 +357,10 @@ public class DynamicDetectionRule implements Rule {
             Integer zoneId,
             boolean recovering) {
         double threshold = condition.value();
-        if (thresholds.isCustom(zoneId)) {
+        // Les seuils personnalises d'une zone (FR-13) remplacent la valeur de la regle PAR DEFAUT. Une regle propre
+        // a la zone (surcharge creee par l'API de gestion) porte deja ses valeurs : on ne les ecrase pas, sinon
+        // la modification saisie dans l'ecran des regles resterait sans effet.
+        if (definition.scopeZoneId() == null && thresholds.isCustom(zoneId)) {
             threshold = switch (definition.anomalyType() + ":" + condition.metric()) {
                 case "LEAK_SUSPECTED:PRESSURE" ->
                         thresholds.forZone(zoneId).leakMinPressure();

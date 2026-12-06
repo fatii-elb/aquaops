@@ -54,6 +54,10 @@ detection:
   # Gestion des regles de detection (T-05). Bornes de surete : valeurs physiquement plausibles, a valider par le PO.
   rules:
     refresh-ms: ${DETECTION_RULES_REFRESH_MS:10000}
+    # Recopie des regles modifiees par l'API (T-05) vers detection_rule, la table que lit le moteur.
+    sync:
+      enabled: ${RULES_SYNC_ENABLED:true}
+    sync-ms: ${DETECTION_RULES_SYNC_MS:30000}
     max-duration-seconds: ${RULES_MAX_DURATION_SECONDS:86400}
     seed:
       enabled: ${RULES_SEED_ENABLED:true}
