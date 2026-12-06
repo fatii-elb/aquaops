@@ -1,6 +1,6 @@
 import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { Subject, catchError, forkJoin, map, merge, of, switchMap, tap } from 'rxjs';
 import { AppShell } from '../../core/layout/app-shell';
 import { SeverityBadge } from '../../shared/badges/severity-badge';
@@ -49,6 +49,7 @@ const OPEN_COUNT_QUERY: AnomalyQuery = { ...DEFAULT_QUERY, status: 'OPEN', size:
 export class AnomaliesPage implements OnInit {
   private source = inject(AnomalyDataSource);
   private destroyRef = inject(DestroyRef);
+  private route = inject(ActivatedRoute);
   protected ctx = inject(AnomalyContext);
 
   protected readonly refreshSeconds = ANOMALY_DATA_SOURCE_CONFIG.refreshMs / 1000;
@@ -93,6 +94,14 @@ export class AnomaliesPage implements OnInit {
 
   ngOnInit(): void {
     this.ctx.loadNames();
+    // Adresse /alerts?anomaly=<id> (lien depuis un incident) : on ouvre directement la fiche.
+    const wanted = this.route.snapshot?.queryParamMap?.get('anomaly') ?? null;
+    if (wanted) {
+      this.ctx
+        .details$(wanted)
+        .pipe(takeUntilDestroyed(this.destroyRef))
+        .subscribe((d) => d && this.selected.set(d));
+    }
     merge(pollEvery(ANOMALY_DATA_SOURCE_CONFIG.refreshMs), this.refresh$)
       .pipe(
         tap(() => this.refreshing.set(true)),
