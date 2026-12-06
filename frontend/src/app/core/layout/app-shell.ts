@@ -45,7 +45,7 @@ export class AppShell {
     { key: 'alerts', icon: 'warning', label: 'Alertes & Anomalies', link: '/alerts' },
     { key: 'notifications', icon: 'notifications', label: 'Notifications', link: '/notifications' },
     { key: 'incidents', icon: 'emergency', label: 'Incidents', link: '/incidents' },
-    { key: 'interventions', icon: 'engineering', label: 'Interventions' },
+    { key: 'interventions', icon: 'engineering', label: 'Interventions', link: '/interventions', roles: ['technicien', 'superviseur', 'administrateur'] },
     { key: 'reports', icon: 'analytics', label: 'Rapports & Analyses', link: '/reports' },
     { key: 'observability', icon: 'monitor_heart', label: 'Observabilité', link: '/observability', roles: ['superviseur', 'administrateur'] },
     { key: 'admin', icon: 'admin_panel_settings', label: 'Administration', link: '/administration', roles: ['administrateur'] },
