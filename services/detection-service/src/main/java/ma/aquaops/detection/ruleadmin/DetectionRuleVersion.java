@@ -12,9 +12,9 @@ import java.time.Instant;
 
 /** Version immuable d'une regle : instantane complet, differences, auteur, motif, date. Jamais modifiee ni supprimee. */
 @Entity
-@Table(name = "detection_rule_version",
-        uniqueConstraints = @UniqueConstraint(name = "uk_rule_version", columnNames = {"rule_id", "revision"}),
-        indexes = @Index(name = "idx_rule_version_rule", columnList = "rule_id"))
+@Table(name = "rule_admin_version",
+        uniqueConstraints = @UniqueConstraint(name = "uk_rule_admin_version", columnNames = {"rule_id", "revision"}),
+        indexes = @Index(name = "idx_rule_admin_version_rule", columnList = "rule_id"))
 public class DetectionRuleVersion {
 
     @Id
