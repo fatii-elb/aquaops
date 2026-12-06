@@ -47,11 +47,15 @@ USER root
 # Correctifs de securite Alpine (Trivy, SCRUM-63).
 # Les modules nginx (geoip, image-filter, njs, xslt) sont epingles a 1.30.6 et bloquent
 # la mise a jour de nginx : inutilises ici, on les retire puis on met tout a jour.
-RUN sed -i -E 's/^(nginx[^=]*)=.*/\1/' /etc/apk/world \
+# Controle final : nginx 1.30.x avec x >= 7 (nginx/check-nginx-version.sh, monte
+# pour cette seule commande, absent de l'image). Une version 1.30 plus recente
+# publiee par Alpine est acceptee ; plus ancienne ou autre branche : echec.
+RUN --mount=type=bind,source=nginx/check-nginx-version.sh,target=/tmp/check-nginx-version.sh \
+    sed -i -E 's/^(nginx[^=]*)=.*/\1/' /etc/apk/world \
  && apk update \
  && apk del nginx-module-geoip nginx-module-image-filter nginx-module-njs nginx-module-xslt \
  && apk upgrade --no-cache \
- && nginx -v 2>&1 | grep -q "1.30.7"
+ && sh /tmp/check-nginx-version.sh
 
 COPY --from=build /out /usr/share/nginx/html
 # Le dossier lui-meme doit etre inscriptible par l'utilisateur nginx (101) pour y creer config.json.

@@ -16,6 +16,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 public class DetectionEngine {
 
@@ -81,9 +83,18 @@ public class DetectionEngine {
         }
 
         List<Anomaly> published = new ArrayList<>();
+        Set<String> dynamicallyManagedTypes = rules.stream()
+                .filter(Rule::managesItsOwnDeduplication)
+                .flatMap(rule -> rule.anomalyTypes().stream())
+                .collect(Collectors.toUnmodifiableSet());
 
         // ETAPE 2 : Appliquer les regles de detection
         for (Rule rule : rules) {
+            if (!rule.managesItsOwnDeduplication()
+                    && rule.anomalyTypes().stream()
+                    .anyMatch(dynamicallyManagedTypes::contains)) {
+                continue;
+            }
 
             List<Anomaly> anomalies =
                     rule.evaluate(reading);
@@ -111,7 +122,8 @@ public class DetectionEngine {
             // ETAPE 4 : Supprimer les anomalies repetees
             for (Anomaly anomaly : anomalies) {
 
-                if (deduplicator.tryOpen(
+                if (rule.managesItsOwnDeduplication()
+                        || deduplicator.tryOpen(
                         anomaly.zoneId(),
                         anomaly.type())) {
 

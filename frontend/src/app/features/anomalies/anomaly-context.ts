@@ -2,6 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, inject, signal } from '@angular/core';
 import { Observable, catchError, of } from 'rxjs';
 import { Incident, ZoneInfo } from '../incidents/incident.model';
+import { AnomalyDetails } from './anomaly.model';
 import { IncidentApi } from '../incidents/incident-api';
 import { ZoneNames } from '../incidents/zone-names';
 
@@ -35,6 +36,11 @@ export class AnomalyContext {
       .get<SensorInfo[] | { content?: SensorInfo[] }>('/api/assets/sensors')
       .pipe(catchError(() => of([] as SensorInfo[])))
       .subscribe((r) => this.sensors.set(Array.isArray(r) ? r : (r.content ?? [])));
+  }
+
+  /** Fiche détaillée (règle, version, preuves) ; nulle si le service ne répond pas. */
+  details$(id: string): Observable<AnomalyDetails | null> {
+    return this.http.get<AnomalyDetails>('/api/detection/anomalies/' + encodeURIComponent(id)).pipe(catchError(() => of(null)));
   }
 
   zones(): ZoneInfo[] {

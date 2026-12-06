@@ -89,7 +89,8 @@ locals {
         NOTIFICATIONS_DB_URL = "jdbc:postgresql://$(DB_HOST):$(DB_PORT)/aquaops_notifications"
         SPRING_JPA_SHOW_SQL  = "false"
       }
-      from_config = ["DB_HOST", "DB_PORT", "KAFKA_BOOTSTRAP_SERVERS"]
+      # T-11 : API des notifications protegee par Keycloak (meme issuer que detection)
+      from_config = ["DB_HOST", "DB_PORT", "KAFKA_BOOTSTRAP_SERVERS", "KEYCLOAK_ISSUER_URI"]
       db          = true
       ingress     = false
     }

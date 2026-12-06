@@ -7,6 +7,11 @@ spring:
     name: notifications-service
   lifecycle:
     timeout-per-shutdown-phase: 20s
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${KEYCLOAK_ISSUER_URI:http://localhost:8180/realms/aquaops}
   kafka:
     bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
     consumer:
@@ -50,3 +55,15 @@ springdoc:
     path: /api/notifications/v3/api-docs
   swagger-ui:
     path: /api/notifications/swagger-ui.html
+
+# T-11 : centre de notifications
+aquaops:
+  notifications:
+    anomaly-topic: ${NOTIFICATIONS_ANOMALY_TOPIC:anomaly-detected}
+    # Une anomalie persistante republiee dans cette fenetre ne cree pas de seconde notification
+    dedup-window: ${NOTIFICATIONS_DEDUP_WINDOW:PT10M}
+    # Duree de vie d'un ticket du flux temps reel (usage unique)
+    stream-ticket-ttl: ${NOTIFICATIONS_STREAM_TICKET_TTL:PT30S}
+    # Le client rouvre le flux avec un nouveau ticket a l'expiration
+    stream-timeout-ms: ${NOTIFICATIONS_STREAM_TIMEOUT_MS:1800000}
+    heartbeat-ms: ${NOTIFICATIONS_HEARTBEAT_MS:20000}

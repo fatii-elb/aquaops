@@ -2,6 +2,7 @@ package ma.aquaops.detection.rules;
 
 import java.time.Clock;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import ma.aquaops.detection.model.Anomaly;
 import ma.aquaops.detection.model.SensorReading;
@@ -30,6 +31,7 @@ public class LowLevelRule implements Rule {
         if (!isUsableLevel(reading)) {
             return List.of();
         }
+
         double minLevel = thresholds.forZone(reading.zoneId()).tankMinLevel();
         if (reading.value() < minLevel) {
             return List.of(new Anomaly(
@@ -42,6 +44,11 @@ public class LowLevelRule implements Rule {
                     clock.instant()));
         }
         return List.of();
+    }
+
+    @Override
+    public Set<String> anomalyTypes() {
+        return Set.of(TYPE);
     }
 
     /** Vrai quand la mesure montre un niveau redevenu normal (au moins egal au seuil) : l'anomalie ouverte se termine. */

@@ -5,6 +5,7 @@ import ma.aquaops.detection.model.SensorReading;
 
 import java.time.Clock;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 public class PumpFaultRule implements Rule {
@@ -35,5 +36,10 @@ public class PumpFaultRule implements Rule {
         }
 
         return List.of();
+    }
+
+    @Override
+    public Set<String> anomalyTypes() {
+        return Set.of("PUMP_FAULT");
     }
 }

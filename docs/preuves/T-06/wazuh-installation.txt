@@ -1,34 +1,23 @@
-# Installation et configuration de Wazuh (surveillance de sécurité)
-# Date : 2026-11-29
+# T-06 - Installation et configuration de Wazuh (Surveillance de sécurité)
+# Date : 2026-11-30
 
 ## Installation
-Wazuh 4.7.0 déployé avec Docker Compose (deploy/wazuh/docker-compose.wazuh.yml),
-basé sur le déploiement officiel single-node de wazuh-docker (tag v4.7.0).
-3 conteneurs : manager, indexer, dashboard. Dashboard : hôte 443 -> conteneur 5601.
-Les certificats TLS sont générés par generate-indexer-certs.yml. Ils ne sont pas
-versionnés (config/wazuh_indexer_ssl_certs/ est dans .gitignore).
+Wazuh v4.7.0 (Manager, Indexer, Dashboard) déployé via Docker Compose (`deploy/wazuh/docker-compose.wazuh.yml`).
+Agent Wazuh installé sur la VM (version 4.7.0) et connecté au Manager.
+
+## Sécurité
+- Les mots de passe sont dans `deploy/wazuh/.env` (ignoré par Git).
+- Les ports (9200, 443, 1514, 1515, 55000) sont liés à `127.0.0.1` (accès par tunnel SSH uniquement).
+- Le `docker-compose.wazuh.yml` utilise les variables `${INDEXER_PASSWORD}`, etc.
 
 ## Résultats vérifiés
-- Indexer : statut "green" (indexer-health.txt), sécurité initialisée sans securityadmin manuel.
-- Manager : analysisd, remoted, logcollector, syscheckd, apid, db, authd en fonctionnement (manager-status.txt).
-  clusterd, maild, integratord, etc. à l'arrêt : normal en single-node.
-- Conteneurs : voir containers.txt.
-- Sources de logs : /var/log/aquaops est monté en lecture seule dans le manager (logs-montes.txt).
-  Blocs <localfile> JSON (gateway, keycloak, modsecurity) ajoutés à config/wazuh_cluster/wazuh_manager.conf.
-- Décodage : wazuh-logtest décode un événement JSON de type LOGIN_ERROR (logtest-keycloak.txt).
+- Indexer : statut "green".
+- Dashboard : répond HTTP 302, interface accessible via tunnel SSH (1 agent actif).
+- Manager : composants actifs (`analysisd`, `remoted`, `logcollector`).
+- Agent : `AquaOps-Test` est `Active` (ID 001).
+- Règles locales : `deploy/wazuh/rules/local_rules.xml` (brute force Keycloak, rafale de 403 Gateway).
+- Test de collecte : un échec de `sudo` a généré une alerte `PAM: User login failed` (règle 5503) dans `alerts.json`.
 
-## Limites et réserves
-1. Identifiants par défaut (admin / SecretPassword, wazuh-wui / MyS3cr37P450r.*-).
-   Ces mots de passe sont publics (documentation Wazuh, et déjà présents dans l'historique git).
-   À changer avant toute exposition hors du réseau de test.
-2. Les fichiers gateway.log, keycloak.log et modsecurity.log sont des ÉCHANTILLONS SYNTHÉTIQUES
-   écrits à la main. Keycloak, la passerelle et le WAF n'écrivent pas encore leurs vrais logs
-   dans /var/log/aquaops. La preuve montre que Wazuh lit et décode le format, pas la collecte réelle.
-3. Aucune règle locale n'existe encore : l'événement LOGIN_ERROR déclenche seulement la règle
-   générique 1002 (niveau 2). Les règles (échecs de connexion répétés, rafales de 403,
-   alertes CRS) restent à écrire. Aucun agent Wazuh n'est encore installé sur la VM.
-4. La sécurité de l'indexer est initialisée par la configuration du compose officiel,
-   et non plus manuellement. Une première tentative, sans certificats, avait nécessité securityadmin.
-5. La VM (8 Go) partage sa mémoire avec les services AquaOps ; l'indexer démarre en plusieurs
-   minutes (ram.txt).
-6. Dashboard : connexion vérifiée via tunnel SSH, il affiche 0 agent. Aucune donnée AquaOps n est remontée, les logs ne sont décodés que via wazuh-logtest.
+## Notes pour la suite
+- L'agent Wazuh est prêt à lire les logs dans `/var/log/aquaops/`. La redirection des logs de Keycloak et de la Gateway vers ce dossier est à finaliser par les responsables des services.
+- Identifiants par défaut à changer en production.

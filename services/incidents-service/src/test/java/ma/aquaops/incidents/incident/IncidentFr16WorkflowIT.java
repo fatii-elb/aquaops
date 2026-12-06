@@ -9,6 +9,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.reset;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -28,6 +29,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
@@ -69,7 +71,7 @@ class IncidentFr16WorkflowIT {
 
     /** Envoie la requete, journalise "FR16-HTTP <methode> <url> -> <statut> <corps>" et rend la reponse. */
     private MvcResult call(String label, MockHttpServletRequestBuilder request, int expectedStatus) throws Exception {
-        MvcResult r = mvc.perform(request).andReturn();
+        MvcResult r = mvc.perform(request.with(jwt().authorities(new SimpleGrantedAuthority("ROLE_operateur")))).andReturn();
         String body = r.getResponse().getContentAsString();
         System.out.println("FR16-HTTP " + label + " -> " + r.getResponse().getStatus() + " " + body);
         assertEquals(expectedStatus, r.getResponse().getStatus(), label + " : " + body);
