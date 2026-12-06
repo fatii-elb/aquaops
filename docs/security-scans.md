@@ -12,6 +12,7 @@ privilégié (`k3s-deploy.yml`, runner auto-hébergé).
 | `iac` | Checkov 3.4.0 | `deploy/terraform` (ressources `kubernetes_*`, que Trivy ne sait pas analyser) et `deploy/k8s` | liste `CHECKOV_HARD_FAIL` (ci-dessous) | `iac-reports/iac-checkov.sarif` + journal du job |
 | `sca-trivy` | Trivy rootfs 0.76.2 | les **9 jars** Spring Boot (exactement ce que livrent les images), base Java de Trivy (avis GitHub) | **CRITICAL corrigeable** | `sca-trivy/sca-trivy.{json,txt}` (HIGH et CRITICAL) |
 | `sca-owasp` | OWASP Dependency-Check 13.0.0 (plugin Maven) | les 9 services, base NVD | **CVSS ≥ 9** (= CRITICAL) | `sca-dependency-check/<service>/dependency-check-report.{html,json}` |
+| `sca-npm` | Trivy fs 0.76.2 | dépendances npm de production du frontend (`frontend/package-lock.json`) ; l'image du frontend ne contient que les fichiers construits, son analyse ne les voit pas | **CRITICAL corrigeable** ; moins de 20 paquets lus = analyse incomplète, échec | `sca-npm/sca-npm.{json,txt}` (HIGH et CRITICAL) |
 | `build-java`, `build-frontend` | Trivy 0.76.2, format CycloneDX | les 8 images applicatives construites pour le commit | Échec de génération ou de validation du SBOM | `sbom-<image>-cyclonedx` (JSON, 90 jours) |
 
 Dans le workflow Security, outils figés par **version et empreinte** (`sha256`)
@@ -186,7 +187,27 @@ for n in gateway telemetry assets detection incidents notifications simulator eu
 done
 docker run --rm -v "$PWD/sca:/sca" aquasec/trivy:0.76.2 rootfs --scanners vuln \
   --severity CRITICAL --ignore-unfixed --exit-code 1 /sca/jars
+# SCA : dépendances npm du frontend
+docker run --rm -v "$PWD/frontend:/fe:ro" aquasec/trivy:0.76.2 fs --scanners vuln \
+  --severity CRITICAL --ignore-unfixed --exit-code 1 /fe/package-lock.json
 ```
+
+## Prouver le blocage (dépendance volontairement vulnérable)
+
+Exécuté le 06/12/2026 avec l'image et les commandes de la CI
+(`docs/preuves/SCA/sca-blocage-2026-12-06.txt`) :
+
+| Contrôle | Dépendance injectée | Résultat |
+| --- | --- | --- |
+| `sca-trivy` (barrière) | `log4j-core-2.14.1.jar` | **code 1** : CVE-2021-44228 et CVE-2021-45046, CRITICAL |
+| `sca-npm` (trois étapes) | `minimist 1.2.5` ajouté au `package-lock.json` | complétude 64 paquets ; barrière **code 1** : CVE-2021-44906, CRITICAL |
+| `sca-npm` | `package-lock.json` réel de `main` | 63 paquets, 0 HIGH, 0 CRITICAL, code 0 |
+
+`sca-owasp` ne tourne pas en local (clé NVD). Pour la preuve sur GitHub, sans
+jamais toucher `main` : une branche jetable ajoute `log4j-core` 2.14.1 à un
+service, puis le workflow Security est lancé **à la main** sur cette branche
+(`gh workflow run security.yml --ref <branche>`) ; attendu : `sca-trivy` et
+`sca-owasp` en échec. Pas de pull request, branche supprimée ensuite.
 
 ## OWASP ZAP (DAST)
 Workflow `.github/workflows/zap.yml` : construit l'image du frontend, la démarre sur le runner GitHub et lance `zap-baseline.py` (scan passif, image ZAP épinglée par digest). Le job échoue uniquement sur une alerte HIGH ; les alertes moyennes et basses restent dans le rapport HTML (artefact `zap-report`, 14 jours). Déclenchement : pull request ou push touchant `frontend/`, chaque lundi, ou à la main.

@@ -1,0 +1,37 @@
+SCA : une dépendance volontairement vulnérable fait échouer le contrôle
+(carte [TECH] Analyse des dépendances, E5 ; RC-08 pour la partie SCA)
+
+Date        : 2026-12-06
+Environnement : poste Windows 11, Docker Desktop 29.8.2 (exécution locale,
+               pas le runner GitHub). Mêmes commandes et même image que la CI :
+               aquasec/trivy:0.76.2@sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb
+Dépôt       : origin/main ff44170 (+ job sca-npm de la branche feature/TECH-sca-frontend-npm)
+
+1. Job sca-trivy (jars Java), étape « Trivy, fixable CRITICAL blocks »
+   Entrée : log4j-core-2.14.1.jar (Maven Central,
+            sha256 ade7402a70667a727635d5c4c29495f4ff96f061f12539763f6f123973b465b0)
+            placé seul dans sca/jars/
+   Commande : trivy rootfs --quiet --scanners vuln --ignorefile deploy/trivy/.trivyignore
+              --severity CRITICAL --ignore-unfixed --exit-code 1 /sca/jars
+   Résultat : code de sortie 1 (le job échoue)
+              Total: 2 (CRITICAL: 2)
+              org.apache.logging.log4j:log4j-core  CVE-2021-44228  CRITICAL  fixed  2.14.1 -> 2.15.0, 2.3.1, 2.12.2
+                                                   CVE-2021-45046  CRITICAL  fixed  2.14.1 -> 2.16.0, 2.12.2, 2.3.1
+
+2. Job sca-npm (frontend), trois étapes exécutées telles qu'écrites dans le workflow
+   a) package-lock.json réel de main :
+      rapport : 0 HIGH, 0 CRITICAL ; complétude : 63 paquets npm lus ; barrière : code 0
+   b) copie du même fichier avec minimist 1.2.5 ajouté en dépendance de production :
+      rapport : Total: 1 (CRITICAL: 1) minimist CVE-2021-44906 CRITICAL fixed 1.2.5 -> 1.2.6, 0.2.4
+      complétude : 64 paquets npm lus
+      barrière : code de sortie 1 (le job échoue)
+
+3. Résultats réels de la CI (workflow Security, GitHub Actions) sur main
+   - run 47665270284 (push ff44170, 06/12/2026) : SCA (OWASP Dependency-Check) success,
+     SCA (Trivy, service jars) success, IaC (Trivy config, Checkov) success
+   - run 46449864644 (planifié, 30/11/2026) : les trois jobs success
+
+Reste à prouver sur GitHub Actions (non exécuté ici) :
+   OWASP Dependency-Check (CVSS >= 9) sur une dépendance vulnérable : branche de test
+   avec log4j-core 2.14.1, workflow Security lancé à la main (workflow_dispatch),
+   jamais fusionnée (voir docs/security-scans.md, « Prouver le blocage »).
