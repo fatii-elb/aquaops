@@ -8,3 +8,7 @@
 - Tests frontend : `dashboard.spec.ts` (chargement, erreur réseau et réessai, source indisponible, état vide,
   filtres qui rechargent tous les widgets, actualisation suspendue quand l'onglet est masqué, erreur de série),
   `zone-cards.spec.ts`, `dashboard-format.spec.ts` ; 401 tests frontend verts.
+- `T-10-dashboard-maquette.png` : le même Dashboard remis au style de la maquette d'origine (bandeau d'accueil,
+  tuiles avec mini-courbes, schéma du réseau, santé des services, donut des anomalies, activité par jour).
+  Toujours alimenté par `/overview` et `/series` (réponses de démonstration servies au navigateur). Les widgets
+  de la maquette sans source réelle (météo, qualité de l'eau, Kafka/K3s) ont été remplacés par des données réelles.

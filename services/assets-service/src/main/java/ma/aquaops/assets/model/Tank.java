@@ -14,4 +14,10 @@ public class Tank {
     public Long zoneId;
     @Positive
     public Double capacityM3;
+    /**
+     * Hauteur utile du reservoir (m). Avec le niveau mesure par le capteur LEVEL rattache au reservoir, elle donne
+     * le taux de remplissage affiche au tableau de bord. Facultative.
+     */
+    @Positive
+    public Double heightM;
 }

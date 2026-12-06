@@ -70,6 +70,7 @@ public class DashboardService {
     public DashboardOverview overview(DashboardFilter f, String token) {
         CompletableFuture<Fetched<List<Downstream.Zone>>> zones = async("assets", () -> client.zones(token));
         CompletableFuture<Fetched<List<Downstream.Sensor>>> sensors = async("assets", () -> client.sensors(token));
+        CompletableFuture<Fetched<List<Downstream.Tank>>> tanks = async("assets", () -> client.tanks(token));
         CompletableFuture<Fetched<Downstream.IncidentStats>> incidents =
                 async("incidents", () -> client.incidentStats(f, token));
         CompletableFuture<Fetched<Downstream.AnomalyStats>> anomalies =
@@ -78,7 +79,8 @@ public class DashboardService {
                 async("telemetry", () -> client.latestReadings(f.zoneId(), token));
 
         DashboardOverview overview = OverviewAssembler.assemble(f, clock.instant(), props.silenceSeconds(),
-                zones.join(), sensors.join(), incidents.join(), anomalies.join(), latest.join());
+                zones.join(), sensors.join(), incidents.join(), anomalies.join(), latest.join(), tanks.join(),
+                props.waterQuality());
         if (overview.sources().values().stream().noneMatch(s -> "UP".equals(s.status()))) {
             throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "aucun service ne repond");
         }

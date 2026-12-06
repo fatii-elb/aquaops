@@ -18,8 +18,15 @@ public final class Downstream {
     public record Zone(long id, String name) {
     }
 
-    /** GET /api/assets/sensors */
-    public record Sensor(long id, String name, String type, long zoneId) {
+    /** GET /api/assets/sensors (assetType et assetId : equipement porteur, ex. TANK 1 pour un capteur de niveau). */
+    public record Sensor(long id, String name, String type, long zoneId, String assetType, Long assetId) {
+        public Sensor(long id, String name, String type, long zoneId) {
+            this(id, name, type, zoneId, null, null);
+        }
+    }
+
+    /** GET /api/assets/tanks (heightM : hauteur utile, facultative). */
+    public record Tank(long id, String name, long zoneId, Double capacityM3, Double heightM) {
     }
 
     /** GET /api/incidents/stats/dashboard */

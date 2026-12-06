@@ -80,6 +80,51 @@ export interface SourceStatus {
   message: string | null;
 }
 
+/** Qualité de l'eau : moyenne des dernières mesures (null : aucun capteur de ce type). */
+export interface WaterQuality {
+  ph: number | null;
+  turbidityNtu: number | null;
+  chlorineMgL: number | null;
+  status: 'CONFORME' | 'NON_CONFORME';
+  outOfRange: string[];
+  measuredAt: string | null;
+}
+
+export interface TankStatus {
+  id: number;
+  name: string;
+  zoneId: number;
+  capacityM3: number | null;
+  heightM: number | null;
+  levelM: number | null;
+  fillPercent: number | null;
+  volumeM3: number | null;
+  measuredAt: string | null;
+}
+
+/** Réservoirs : remplissage = niveau mesuré / hauteur utile (null : service des actifs indisponible). */
+export interface Reservoirs {
+  count: number;
+  fillPercent: number | null;
+  storedM3: number | null;
+  capacityM3: number | null;
+  tanks: TankStatus[];
+}
+
+/** GET /api/dashboard/weather (Open-Meteo, cache 10 min côté serveur). */
+export interface Weather {
+  location: string;
+  temperatureC: number | null;
+  weatherCode: number | null;
+  description: string;
+  icon: string;
+  windKmh: number | null;
+  day: boolean | null;
+  observedAt: string | null;
+  fetchedAt: string;
+  stale: boolean;
+}
+
 export interface DashboardOverview {
   generatedAt: string;
   filters: DashboardFilters;
@@ -88,6 +133,9 @@ export interface DashboardOverview {
   anomalies: AnomalySection | null;
   zones: ZoneStatus[];
   sources: Record<string, SourceStatus>;
+  /** Absents avec un dashboard-service antérieur : traités comme null. */
+  waterQuality?: WaterQuality | null;
+  reservoirs?: Reservoirs | null;
 }
 
 export interface SensorStatus {

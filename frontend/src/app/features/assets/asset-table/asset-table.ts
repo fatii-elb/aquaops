@@ -7,6 +7,9 @@ const TYPE_CLASSES: Record<SensorType, string> = {
   FLOW: 'bg-tertiary-fixed/60 text-on-tertiary-fixed-variant',
   LEVEL: 'bg-secondary-container text-on-secondary-container',
   PUMP_STATE: 'bg-surface-container-high text-on-surface',
+  PH: 'bg-tertiary-fixed/30 text-tertiary',
+  TURBIDITY: 'bg-tertiary-fixed/30 text-tertiary',
+  CHLORINE: 'bg-tertiary-fixed/30 text-tertiary',
 };
 
 /** Tableau des actifs d'une catégorie : en-têtes triables, lignes cliquables, actions de ligne. */

@@ -7,7 +7,7 @@ import { EVENT_SOURCE_FACTORY } from '../../core/notification-stream';
 import { FakeEventSource } from '../incidents/test-helpers';
 import { Dashboard } from './dashboard';
 import { DashboardApi } from './data/dashboard-api';
-import { DashboardOverview, FilterState, Series } from './data/dashboard.model';
+import { DashboardOverview, FilterState, Series, Weather } from './data/dashboard.model';
 
 const overview = (patch: Partial<DashboardOverview> = {}): DashboardOverview => ({
   generatedAt: '2026-12-05T12:00:00Z',
@@ -95,6 +95,21 @@ const overview = (patch: Partial<DashboardOverview> = {}): DashboardOverview => 
     detection: { status: 'UP', message: null },
     telemetry: { status: 'UP', message: null },
   },
+  waterQuality: {
+    ph: 7.2,
+    turbidityNtu: 0.9,
+    chlorineMgL: 0.5,
+    status: 'NON_CONFORME',
+    outOfRange: ['TURBIDITY'],
+    measuredAt: '2026-12-05T11:59:55Z',
+  },
+  reservoirs: {
+    count: 1,
+    fillPercent: 83.3,
+    storedM3: 833.3,
+    capacityM3: 1000,
+    tanks: [],
+  },
   ...patch,
 });
 
@@ -108,8 +123,25 @@ const series: Series = {
   points: [{ t: '2026-12-05T10:00:00Z', avg: 2, min: 1.5, max: 2.5, count: 30 }],
 };
 
+const weather: Weather = {
+  location: 'Rabat',
+  temperatureC: 22.4,
+  weatherCode: 0,
+  description: 'Ciel dégagé',
+  icon: 'sunny',
+  windKmh: 12,
+  day: true,
+  observedAt: '2026-12-05T11:45:00Z',
+  fetchedAt: '2026-12-05T11:50:00Z',
+  stale: false,
+};
+
 class StubApi {
   calls: FilterState[] = [];
+  nextWeather: () => Observable<Weather> = () => of(weather);
+  weather() {
+    return this.nextWeather();
+  }
   next: () => Observable<DashboardOverview> = () => of(overview());
   nextSeries: () => Observable<Series> = () => of(series);
   overview(state: FilterState) {
@@ -182,10 +214,26 @@ describe('Dashboard', () => {
     expect(q(el, 'type-PUMP_FAULT')?.getAttribute('href')).toBe('/alerts?type=PUMP_FAULT');
     expect(q(el, 'kpi-incidents')?.getAttribute('href')).toBe('/incidents?status=active');
     expect(el.querySelector('svg[role="img"]')).not.toBeNull();
+    // Style de la maquette, alimenté par les vraies données
+    expect(el.textContent).toContain('Bonjour sup');
+    expect(q(el, 'kpi-pressure')?.textContent).toContain('2,1');
+    expect(q(el, 'kpi-flow')?.textContent).toContain('40');
+    expect(q(el, 'donut-total')?.textContent).toContain('4');
+    expect(el.querySelectorAll('[data-zone]').length).toBe(2);
+    expect(q(el, 'map-focus')?.textContent).toContain('Nord • Critique');
+    expect(el.querySelectorAll('[data-source]').length).toBe(4);
+    // Météo, réservoirs et qualité de l'eau : valeurs du backend
+    expect(q(el, 'weather')?.textContent).toContain('22°C • Ciel dégagé');
+    expect(q(el, 'weather')?.textContent).toContain('Rabat');
+    expect(q(el, 'kpi-reservoirs')?.textContent).toContain('83%');
+    expect(q(el, 'kpi-reservoirs')?.textContent).toContain('833 m³');
+    expect(q(el, 'kpi-quality')?.textContent).toContain('À surveiller');
+    expect(q(el, 'kpi-quality')?.textContent).toContain('0,9 NTU');
+    expect(q(el, 'kpi-quality')?.getAttribute('href')).toBe('/alerts?type=WATER_QUALITY');
+    expect(q(el, 'kpi-anomalies')?.textContent).toContain('2');
     // Aucune donnée statique de l'ancienne maquette
     expect(el.textContent).not.toContain('Données simulées');
-    expect(el.textContent).not.toContain('Ciel dégagé');
-    expect(el.textContent).not.toContain('Qualité eau');
+    expect(el.textContent).not.toContain('Kafka');
     fixture.destroy();
   });
 
@@ -224,6 +272,8 @@ describe('Dashboard', () => {
     expect(q(el, 'partial')?.textContent).toContain('incidents');
     expect(q(el, 'kpi-incidents')?.textContent).toContain('—');
     expect(q(el, 'kpi-mttr')?.textContent).toContain('—');
+    expect(q(el, 'sources')?.textContent).toContain('Indisponible');
+    expect(q(el, 'sources')?.textContent).toContain('HTTP 503');
     fixture.destroy();
   });
 
@@ -286,6 +336,19 @@ describe('Dashboard', () => {
     const fixture = await create();
     expect(q(fixture.nativeElement, 'series-error')).not.toBeNull();
     expect(q(fixture.nativeElement, 'kpi-incidents')).not.toBeNull();
+    fixture.destroy();
+  });
+
+  it('masque proprement la météo, les réservoirs et la qualité quand ils manquent', async () => {
+    api.nextWeather = () => throwError(() => ({ status: 503 }));
+    api.next = () => of(overview({ waterQuality: null, reservoirs: null }));
+    const fixture = await create();
+    const el: HTMLElement = fixture.nativeElement;
+    expect(q(el, 'weather')).toBeNull();
+    expect(q(el, 'weather-off')?.textContent).toContain('Météo indisponible');
+    expect(q(el, 'kpi-reservoirs')?.textContent).toContain('indisponible');
+    expect(q(el, 'kpi-quality')?.textContent).toContain('Aucun capteur de qualité');
+    expect(q(el, 'kpi-incidents')).not.toBeNull();
     fixture.destroy();
   });
 });

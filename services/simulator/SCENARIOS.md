@@ -6,7 +6,8 @@ Critère de vérification du cahier des charges : **une commande documentée par
 
 ## 1. Les scénarios
 
-Valeurs normales : pression 3.0 bar, débit 20.0 m3/h, niveau 5.0 m, pompe `NORMAL`.
+Valeurs normales : pression 3.0 bar, débit 20.0 m3/h, niveau 5.0 m, pompe `NORMAL`,
+pH 7.2, turbidité 0.3 NTU, chlore libre 0.5 mg/L (capteurs 8, 9 et 10 de la zone 1).
 
 | Nom | Ce qui se passe | Anomalie attendue |
 | --- | --- | --- |
@@ -15,6 +16,7 @@ Valeurs normales : pression 3.0 bar, débit 20.0 m3/h, niveau 5.0 m, pompe `NORM
 | `pompe` | Après 5 s : `PUMP_STATE` passe à `FAULT`, le reste est normal | `PUMP_FAULT` |
 | `silence` | Après 5 s : les capteurs de pression cessent d'émettre, les autres continuent | `SENSOR_SILENT` |
 | `pic` | Après 10 s : débit 70.0, **la pression reste à 3.0** | **Aucune** : test de fausse alerte (RC-02) |
+| `qualite` | Après 5 s : turbidité 0.9 NTU et chlore 0.1 mg/L, le reste est normal | `WATER_QUALITY` |
 
 Le scénario `pic` est voulu ainsi. Un débit élevé seul ne doit pas déclencher de
 fuite : la règle exige une pression basse **et** un débit élevé. Ne pas « corriger »
@@ -37,7 +39,7 @@ curl -i http://localhost:8086/api/simulator/scenarios
 Réponse attendue, `200` :
 
 ```json
-{"disponibles":["normal","fuite","pompe","silence","pic"],"actif":"normal"}
+{"disponibles":["normal","fuite","pompe","silence","pic","qualite"],"actif":"normal"}
 ```
 
 ### Démarrer un scénario de panne
@@ -52,7 +54,7 @@ curl -i -X POST http://localhost:8086/api/simulator/scenarios/pic/start
 Réponse attendue, `200`, avec le nom du scénario démarré dans `actif` (ici `fuite`) :
 
 ```json
-{"disponibles":["normal","fuite","pompe","silence","pic"],"actif":"fuite"}
+{"disponibles":["normal","fuite","pompe","silence","pic","qualite"],"actif":"fuite"}
 ```
 
 Un seul scénario est actif à la fois : en démarrer un autre remplace le précédent.
@@ -76,7 +78,7 @@ curl -i -X POST http://localhost:8086/api/simulator/scenarios/stop
 Réponse attendue, `200` :
 
 ```json
-{"disponibles":["normal","fuite","pompe","silence","pic"],"actif":"normal"}
+{"disponibles":["normal","fuite","pompe","silence","pic","qualite"],"actif":"normal"}
 ```
 
 ## 3. À savoir

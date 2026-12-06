@@ -52,3 +52,20 @@ dashboard:
   max-period-days: 31
   connect-timeout-ms: ${DASHBOARD_CONNECT_TIMEOUT_MS:2000}
   read-timeout-ms: ${DASHBOARD_READ_TIMEOUT_MS:5000}
+  # Bornes de conformite de la qualite de l'eau : memes variables que detection-service (regle WATER_QUALITY).
+  water-quality:
+    ph-min: ${WATER_PH_MIN:6.5}
+    ph-max: ${WATER_PH_MAX:8.5}
+    turbidity-max: ${WATER_TURBIDITY_MAX_NTU:0.5}
+    chlorine-min: ${WATER_CHLORINE_MIN_MGL:0.2}
+    chlorine-max: ${WATER_CHLORINE_MAX_MGL:1.0}
+  # Meteo actuelle (Open-Meteo, sans cle API). Demande un acces sortant vers api.open-meteo.com.
+  weather:
+    enabled: ${DASHBOARD_WEATHER_ENABLED:true}
+    url: ${DASHBOARD_WEATHER_URL:https://api.open-meteo.com/v1/forecast}
+    location: ${DASHBOARD_WEATHER_LOCATION:Rabat}
+    latitude: ${DASHBOARD_WEATHER_LATITUDE:34.0209}
+    longitude: ${DASHBOARD_WEATHER_LONGITUDE:-6.8416}
+    cache-seconds: ${DASHBOARD_WEATHER_CACHE_SECONDS:600}
+    connect-timeout-ms: 2000
+    read-timeout-ms: 3000

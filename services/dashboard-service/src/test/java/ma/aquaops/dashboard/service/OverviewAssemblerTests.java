@@ -147,4 +147,66 @@ class OverviewAssemblerTests {
         assertEquals("DOWN", o.sources().get("assets").status());
         assertEquals(3L, o.kpis().openIncidents());
     }
+
+    @Test
+    void reservoirsRemplissageDepuisLeNiveauMesure() {
+        List<Downstream.Sensor> sensors = List.of(new Downstream.Sensor(3, "N1", "LEVEL", 1, "TANK", 1L),
+                new Downstream.Sensor(4, "N2", "LEVEL", 2, "TANK", 2L));
+        List<Downstream.Tank> tanks = List.of(new Downstream.Tank(1, "R1", 1, 1000.0, 6.0),
+                new Downstream.Tank(2, "R2", 2, 3000.0, 4.0), new Downstream.Tank(3, "R3", 1, 500.0, null));
+        List<Downstream.LatestReading> latest = List.of(
+                new Downstream.LatestReading(3, 1, "LEVEL", 5.0, "m", null, NOW.minusSeconds(5)),
+                new Downstream.LatestReading(4, 2, "LEVEL", 5.0, "m", null, NOW.minusSeconds(5)));
+
+        DashboardOverview o = OverviewAssembler.assemble(ALL, NOW, 60, Fetched.ok(ZONES), Fetched.ok(sensors),
+                Fetched.ok(INCIDENTS), Fetched.ok(ANOMALIES), Fetched.ok(latest), Fetched.ok(tanks),
+                OverviewAssembler.DEFAULT_QUALITY);
+
+        DashboardOverview.Reservoirs r = o.reservoirs();
+        assertEquals(3, r.count());
+        assertEquals(83.3, r.tanks().get(0).fillPercent());
+        assertEquals(833.3, r.tanks().get(0).volumeM3());
+        assertEquals(100.0, r.tanks().get(1).fillPercent(), "plafonne a 100 %");
+        assertNull(r.tanks().get(2).fillPercent(), "pas de hauteur : remplissage inconnu");
+        assertEquals(95.8, r.fillPercent(), "moyenne ponderee par la capacite (1000 et 3000 m3)");
+        assertEquals(3833.3, r.storedM3());
+        assertEquals(4500.0, r.capacityM3());
+
+        DashboardOverview zone2 = OverviewAssembler.assemble(new DashboardFilter(2L, null, null, ALL.from(), NOW),
+                NOW, 60, Fetched.ok(ZONES), Fetched.ok(sensors), Fetched.ok(INCIDENTS), Fetched.ok(ANOMALIES),
+                Fetched.ok(latest), Fetched.ok(tanks), OverviewAssembler.DEFAULT_QUALITY);
+        assertEquals(1, zone2.reservoirs().count());
+
+        DashboardOverview down = OverviewAssembler.assemble(ALL, NOW, 60, Fetched.ok(ZONES), Fetched.ok(sensors),
+                Fetched.ok(INCIDENTS), Fetched.ok(ANOMALIES), Fetched.ok(latest), Fetched.failed("HTTP 503"),
+                OverviewAssembler.DEFAULT_QUALITY);
+        assertNull(down.reservoirs());
+        assertEquals("DOWN", down.sources().get("assets").status());
+    }
+
+    @Test
+    void qualiteDeLEauMoyenneEtConformite() {
+        List<Downstream.LatestReading> latest = List.of(
+                new Downstream.LatestReading(8, 1, "PH", 7.2, "pH", null, NOW.minusSeconds(5)),
+                new Downstream.LatestReading(9, 1, "TURBIDITY", 0.3, "NTU", null, NOW.minusSeconds(4)),
+                new Downstream.LatestReading(10, 1, "CHLORINE", 0.5, "mg/L", null, NOW.minusSeconds(3)),
+                new Downstream.LatestReading(19, 2, "TURBIDITY", 0.9, "NTU", null, NOW.minusSeconds(2)));
+
+        DashboardOverview.WaterQuality all = OverviewAssembler.waterQuality(ALL, Fetched.ok(latest),
+                OverviewAssembler.DEFAULT_QUALITY);
+        assertEquals(7.2, all.ph());
+        assertEquals(0.6, all.turbidityNtu());
+        assertEquals("NON_CONFORME", all.status());
+        assertEquals(List.of("TURBIDITY"), all.outOfRange());
+        assertEquals(NOW.minusSeconds(2), all.measuredAt());
+
+        DashboardOverview.WaterQuality zone1 = OverviewAssembler.waterQuality(
+                new DashboardFilter(1L, null, null, ALL.from(), NOW), Fetched.ok(latest),
+                OverviewAssembler.DEFAULT_QUALITY);
+        assertEquals("CONFORME", zone1.status());
+        assertEquals(0.5, zone1.chlorineMgL());
+
+        assertNull(OverviewAssembler.waterQuality(ALL, Fetched.ok(LATEST), OverviewAssembler.DEFAULT_QUALITY));
+        assertNull(OverviewAssembler.waterQuality(ALL, Fetched.failed("x"), OverviewAssembler.DEFAULT_QUALITY));
+    }
 }

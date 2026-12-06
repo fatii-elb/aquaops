@@ -86,7 +86,7 @@ describe('AssetForm', () => {
     type('name', 'R1');
     choose('zoneId', 2);
     submit();
-    expect(emitted).toEqual([{ category: 'tanks', body: { name: 'R1', zoneId: 2, capacityM3: null } }]);
+    expect(emitted).toEqual([{ category: 'tanks', body: { name: 'R1', zoneId: 2, capacityM3: null, heightM: null } }]);
   });
 
   it('un capteur ne propose que les actifs du type et de la zone choisis, et vide l’actif si la zone change', () => {

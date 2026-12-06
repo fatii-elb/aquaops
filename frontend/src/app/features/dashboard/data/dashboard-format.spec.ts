@@ -1,4 +1,20 @@
-import { bars, dayBars, formatCount, formatDuration, lineChart, CHART_H } from './dashboard-format';
+import {
+  bars,
+  dayBars,
+  donut,
+  dualChart,
+  formatCount,
+  formatDuration,
+  initials,
+  lineChart,
+  mean,
+  networkLayout,
+  sparkline,
+  sum,
+  CHART_H,
+  DONUT_C,
+  MAP_W,
+} from './dashboard-format';
 import { periodBounds } from './dashboard-api';
 
 describe('dashboard-format', () => {
@@ -79,5 +95,68 @@ describe('dashboard-format', () => {
     expect(periodBounds({ zoneId: null, type: null, severity: null, period: '1h' }, now).from).toBe(
       '2026-12-05T11:00:00.000Z',
     );
+  });
+
+  const pt = (t: string, avg: number) => ({ t, avg, min: avg, max: avg, count: 1 });
+
+  it('trace une mini-courbe seulement avec au moins deux points', () => {
+    expect(sparkline(null)).toBeNull();
+    expect(sparkline([pt('2026-12-05T10:00:00Z', 1)])).toBeNull();
+    const s = sparkline([pt('2026-12-05T10:00:00Z', 1), pt('2026-12-05T11:00:00Z', 3)], 80, 28)!;
+    expect(s.line).toBe('M0,25 L80,3');
+    expect(s.area).toBe('M0,25 L80,3 L80,28 L0,28 Z');
+  });
+
+  it('superpose débit et pression, chacun à son échelle', () => {
+    const c = dualChart(
+      [pt('2026-12-05T10:00:00Z', 10), pt('2026-12-05T12:00:00Z', 30)],
+      [pt('2026-12-05T10:00:00Z', 3), pt('2026-12-05T12:00:00Z', 3)],
+      '2026-12-05T10:00:00Z',
+      '2026-12-05T12:00:00Z',
+    );
+    expect(c.flowLine).toBe('M0,120 L340,20');
+    expect(c.flowArea.endsWith('Z')).toBe(true);
+    expect(c.flowMax).toBe(30);
+    expect(c.pressureMin).toBe(3);
+    expect(c.last).toEqual({ x: 340, y: 20 });
+    const empty = dualChart([], null, '2026-12-05T10:00:00Z', '2026-12-05T12:00:00Z');
+    expect(empty.flowLine).toBe('');
+    expect(empty.flowMax).toBeNull();
+  });
+
+  it('découpe le donut des anomalies en parts proportionnelles', () => {
+    const d = donut(
+      { PUMP_FAULT: 1, LEAK_SUSPECTED: 3, LOW_LEVEL: 0 },
+      { LEAK_SUSPECTED: 'Fuite' },
+    );
+    expect(d.total).toBe(4);
+    expect(d.slices.map((s) => s.key)).toEqual(['LEAK_SUSPECTED', 'PUMP_FAULT']);
+    expect(d.slices[0].percent).toBe(75);
+    expect(d.slices[0].label).toBe('Fuite');
+    expect(d.slices[0].offset === 0).toBe(true);
+    expect(d.slices[1].offset).toBeCloseTo(-DONUT_C * 0.75, 0);
+    expect(donut(null, {}).slices).toEqual([]);
+  });
+
+  it('place les zones autour du nœud central', () => {
+    const one = networkLayout(['A']);
+    expect(one.nodes[0].x).toBeLessThan(one.hub.x);
+    const four = networkLayout(['A', 'B', 'C', 'D']);
+    expect(four.nodes).toHaveLength(4);
+    for (const n of four.nodes) {
+      expect(n.x).toBeGreaterThanOrEqual(0);
+      expect(n.x).toBeLessThanOrEqual(MAP_W);
+      expect(n.left).toBeGreaterThan(0);
+    }
+  });
+
+  it('calcule moyenne, somme et initiales en ignorant les valeurs absentes', () => {
+    expect(mean([2, null, 4])).toBe(3);
+    expect(mean([null])).toBeNull();
+    expect(sum([1, undefined, 2])).toBe(3);
+    expect(sum([])).toBeNull();
+    expect(initials('y.mansouri')).toBe('YM');
+    expect(initials('admin1')).toBe('AD');
+    expect(initials(null)).toBe('?');
   });
 });

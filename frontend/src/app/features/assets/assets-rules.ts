@@ -42,7 +42,15 @@ export function networkTotals(s: AssetsSnapshot): { pipeLengthM: number; tankCap
 }
 
 export function sensorsByType(s: AssetsSnapshot): Record<SensorType, number> {
-  const out: Record<SensorType, number> = { PRESSURE: 0, FLOW: 0, LEVEL: 0, PUMP_STATE: 0 };
+  const out: Record<SensorType, number> = {
+    PRESSURE: 0,
+    FLOW: 0,
+    LEVEL: 0,
+    PUMP_STATE: 0,
+    PH: 0,
+    TURBIDITY: 0,
+    CHLORINE: 0,
+  };
   for (const sensor of s.sensors) {
     out[sensor.type] += 1;
   }
@@ -90,7 +98,11 @@ export function sensorsOfAsset(s: AssetsSnapshot, kind: AssetKind, assetId: numb
   return s.sensors.filter((x) => x.assetType === kind && x.assetId === assetId);
 }
 
-const SENSOR_HOST_KIND: Partial<Record<CategoryKey, AssetKind>> = { pipes: 'PIPE', tanks: 'TANK', pumps: 'PUMP' };
+const SENSOR_HOST_KIND: Partial<Record<CategoryKey, AssetKind>> = {
+  pipes: 'PIPE',
+  tanks: 'TANK',
+  pumps: 'PUMP',
+};
 
 /**
  * Éléments qui dépendent d'un actif :
@@ -99,7 +111,9 @@ const SENSOR_HOST_KIND: Partial<Record<CategoryKey, AssetKind>> = { pipes: 'PIPE
  * - un capteur : aucun.
  */
 export function dependentsOf(s: AssetsSnapshot, category: CategoryKey, id: number): AssetRef[] {
-  const ref = (c: CategoryKey) => (a: { id: number; name: string }): AssetRef => ({ category: c, id: a.id, name: a.name });
+  const ref =
+    (c: CategoryKey) =>
+    (a: { id: number; name: string }): AssetRef => ({ category: c, id: a.id, name: a.name });
   if (category === 'zones') {
     return [
       ...s.pipes.filter((x) => x.zoneId === id).map(ref('pipes')),
@@ -220,7 +234,15 @@ function makeRow(
   const text = [item.id, item.name, ...Object.values(cells)]
     .filter((v) => v !== null && v !== undefined)
     .join(' ');
-  return { category, id: item.id, name: item.name, zoneId, cells: { id: item.id, name: item.name, ...cells }, search: normalize(text), raw: item };
+  return {
+    category,
+    id: item.id,
+    name: item.name,
+    zoneId,
+    cells: { id: item.id, name: item.name, ...cells },
+    search: normalize(text),
+    raw: item,
+  };
 }
 
 /** Construit les lignes du tableau d'une catégorie à partir de la photographie des listes. */
@@ -281,10 +303,17 @@ export interface AssetFilters {
   assetKind: AssetKind | null;
 }
 
-export const NO_FILTERS: AssetFilters = { query: '', zoneId: null, sensorType: null, assetKind: null };
+export const NO_FILTERS: AssetFilters = {
+  query: '',
+  zoneId: null,
+  sensorType: null,
+  assetKind: null,
+};
 
 export function hasActiveFilters(f: AssetFilters): boolean {
-  return f.query.trim() !== '' || f.zoneId !== null || f.sensorType !== null || f.assetKind !== null;
+  return (
+    f.query.trim() !== '' || f.zoneId !== null || f.sensorType !== null || f.assetKind !== null
+  );
 }
 
 /** Filtres combinables : tous les critères renseignés doivent être satisfaits. */
@@ -338,7 +367,9 @@ export function sortRows(rows: AssetRow[], sort: SortState | null): AssetRow[] {
         return -1;
       }
       const result =
-        typeof x === 'number' && typeof y === 'number' ? x - y : collator.compare(String(x), String(y));
+        typeof x === 'number' && typeof y === 'number'
+          ? x - y
+          : collator.compare(String(x), String(y));
       return result !== 0 ? result * factor : a.index - b.index;
     })
     .map((entry) => entry.row);
@@ -398,9 +429,17 @@ export interface RelationGroup {
   items: RelationItem[];
 }
 
-const refOf = (category: CategoryKey, a: { id: number; name: string }): AssetRef => ({ category, id: a.id, name: a.name });
+const refOf = (category: CategoryKey, a: { id: number; name: string }): AssetRef => ({
+  category,
+  id: a.id,
+  name: a.name,
+});
 
-function equipmentItems(s: AssetsSnapshot, category: 'pipes' | 'tanks' | 'pumps', zoneId: number): RelationItem[] {
+function equipmentItems(
+  s: AssetsSnapshot,
+  category: 'pipes' | 'tanks' | 'pumps',
+  zoneId: number,
+): RelationItem[] {
   const kind = SENSOR_HOST_KIND[category] as AssetKind;
   return s[category]
     .filter((a) => a.zoneId === zoneId)
@@ -442,7 +481,11 @@ export function relationsOf(s: AssetsSnapshot, category: CategoryKey, id: number
       key: 'loose-sensors',
       title: 'Capteurs rattachés à un équipement hors zone',
       icon: 'sensors',
-      items: loose.map((x) => ({ ref: refOf('sensors', x), label: `${x.name} — ${assetLabelOfSensor(s, x)}`, children: [] })),
+      items: loose.map((x) => ({
+        ref: refOf('sensors', x),
+        label: `${x.name} — ${assetLabelOfSensor(s, x)}`,
+        children: [],
+      })),
     });
     return groups.filter((g) => g.items.length > 0);
   }
@@ -494,14 +537,17 @@ export interface DetailField {
 /** Propriétés affichées dans la fiche d'un actif : les colonnes du tableau, avec leurs valeurs. */
 export function detailFields(s: AssetsSnapshot, category: CategoryKey, id: number): DetailField[] {
   const row = buildRows(s, category).find((r) => r.id === id);
-  return row ? COLUMNS[category].map((col) => ({ label: col.label, value: row.cells[col.key] ?? null })) : [];
+  return row
+    ? COLUMNS[category].map((col) => ({ label: col.label, value: row.cells[col.key] ?? null }))
+    : [];
 }
 
 /* ------------------------------------------------------------------ */
 /*  Erreurs HTTP                                                       */
 /* ------------------------------------------------------------------ */
 
-export type AssetsErrorKind = 'network' | 'auth' | 'forbidden' | 'not-found' | 'validation' | 'conflict' | 'server' | 'unknown';
+export type AssetsErrorKind =
+  'network' | 'auth' | 'forbidden' | 'not-found' | 'validation' | 'conflict' | 'server' | 'unknown';
 
 export interface AssetsError {
   kind: AssetsErrorKind;
@@ -512,17 +558,22 @@ export interface AssetsError {
 
 /** Raisons de refus (400) renvoyées par l'assets-service, traduites en conseils d'action. */
 const BAD_REQUEST_REASONS: Record<string, string> = {
-  'zone inexistante': "La zone choisie n'existe pas ou plus. Actualisez la liste, puis sélectionnez une zone valide.",
-  'actif inexistant': "L'actif rattaché n'existe pas ou plus. Actualisez la liste, puis sélectionnez un actif valide.",
+  'zone inexistante':
+    "La zone choisie n'existe pas ou plus. Actualisez la liste, puis sélectionnez une zone valide.",
+  'actif inexistant':
+    "L'actif rattaché n'existe pas ou plus. Actualisez la liste, puis sélectionnez un actif valide.",
 };
 
 /** Conseils affichés quand le serveur répond 400 sans raison exploitable. */
 const BAD_REQUEST_HINTS: Record<CategoryKey, string> = {
   zones: 'Le nom de la zone est obligatoire.',
-  pipes: 'Vérifiez le nom, la zone (obligatoire et existante), la longueur et le diamètre (strictement positifs).',
-  tanks: 'Vérifiez le nom, la zone (obligatoire et existante) et la capacité (strictement positive).',
+  pipes:
+    'Vérifiez le nom, la zone (obligatoire et existante), la longueur et le diamètre (strictement positifs).',
+  tanks:
+    'Vérifiez le nom, la zone (obligatoire et existante) et la capacité (strictement positive).',
   pumps: 'Vérifiez le nom et la zone (obligatoire et existante).',
-  sensors: 'Vérifiez le nom, le type, la zone et l’actif rattaché : la zone et l’actif doivent exister.',
+  sensors:
+    'Vérifiez le nom, le type, la zone et l’actif rattaché : la zone et l’actif doivent exister.',
 };
 
 function serverMessage(error: unknown): string {
@@ -543,29 +594,59 @@ export function toAssetsError(err: unknown, category: CategoryKey): AssetsError 
   const status = typeof raw?.status === 'number' ? raw.status : 0;
 
   if (status === 0) {
-    return { kind: 'network', status, message: "Le service d'actifs est injoignable. Vérifiez la connexion puis réessayez." };
+    return {
+      kind: 'network',
+      status,
+      message: "Le service d'actifs est injoignable. Vérifiez la connexion puis réessayez.",
+    };
   }
   if (status === 400) {
     const known = BAD_REQUEST_REASONS[serverMessage(raw?.error).toLowerCase()];
     if (known) {
       return { kind: 'validation', status, message: known };
     }
-    return { kind: 'validation', status, message: `La demande a été refusée par le serveur (400). ${BAD_REQUEST_HINTS[category]}` };
+    return {
+      kind: 'validation',
+      status,
+      message: `La demande a été refusée par le serveur (400). ${BAD_REQUEST_HINTS[category]}`,
+    };
   }
   if (status === 401) {
-    return { kind: 'auth', status, message: 'Votre session a expiré. Reconnectez-vous pour continuer.' };
+    return {
+      kind: 'auth',
+      status,
+      message: 'Votre session a expiré. Reconnectez-vous pour continuer.',
+    };
   }
   if (status === 403) {
-    return { kind: 'forbidden', status, message: 'Action refusée : le rôle administrateur est requis pour gérer les actifs.' };
+    return {
+      kind: 'forbidden',
+      status,
+      message: 'Action refusée : le rôle administrateur est requis pour gérer les actifs.',
+    };
   }
   if (status === 404) {
-    return { kind: 'not-found', status, message: "Cet élément n'existe plus (il a peut-être déjà été supprimé). La liste va être actualisée." };
+    return {
+      kind: 'not-found',
+      status,
+      message:
+        "Cet élément n'existe plus (il a peut-être déjà été supprimé). La liste va être actualisée.",
+    };
   }
   if (status === 409) {
-    return { kind: 'conflict', status, message: "L'opération est en conflit avec l'état actuel des données. Actualisez puis réessayez." };
+    return {
+      kind: 'conflict',
+      status,
+      message:
+        "L'opération est en conflit avec l'état actuel des données. Actualisez puis réessayez.",
+    };
   }
   if (status >= 500) {
-    return { kind: 'server', status, message: "Le service d'actifs a rencontré une erreur. Réessayez dans un instant." };
+    return {
+      kind: 'server',
+      status,
+      message: "Le service d'actifs a rencontré une erreur. Réessayez dans un instant.",
+    };
   }
   return { kind: 'unknown', status, message: `Erreur inattendue (code ${status}).` };
 }

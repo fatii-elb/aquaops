@@ -1,6 +1,22 @@
-import { Component, DestroyRef, OnInit, computed, inject, input, output, signal } from '@angular/core';
+import {
+  Component,
+  DestroyRef,
+  OnInit,
+  computed,
+  inject,
+  input,
+  output,
+  signal,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { AbstractControl, FormControl, FormGroup, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
+import {
+  AbstractControl,
+  FormControl,
+  FormGroup,
+  ReactiveFormsModule,
+  ValidationErrors,
+  Validators,
+} from '@angular/forms';
 import { AssetsError } from '../assets-rules';
 import {
   ASSET_KIND_LABELS,
@@ -42,6 +58,9 @@ const SUGGESTED_KIND: Record<SensorType, AssetKind> = {
   FLOW: 'PIPE',
   LEVEL: 'TANK',
   PUMP_STATE: 'PUMP',
+  PH: 'TANK',
+  TURBIDITY: 'TANK',
+  CHLORINE: 'TANK',
 };
 
 /** Formulaire de création ou de modification d'un actif, affiché dans un panneau latéral. */
@@ -89,8 +108,11 @@ export class AssetForm implements OnInit {
       return [];
     }
     const s = this.snapshot();
-    const list: Array<Pipe | Tank | Pump> = kind === 'PIPE' ? s.pipes : kind === 'TANK' ? s.tanks : s.pumps;
-    const options = list.filter((a) => zone === null || a.zoneId === zone).map((a) => ({ id: a.id, label: a.name }));
+    const list: Array<Pipe | Tank | Pump> =
+      kind === 'PIPE' ? s.pipes : kind === 'TANK' ? s.tanks : s.pumps;
+    const options = list
+      .filter((a) => zone === null || a.zoneId === zone)
+      .map((a) => ({ id: a.id, label: a.name }));
     // En modification, l'actif actuel reste proposé même s'il se trouve dans une autre zone.
     const current = this.item() as Sensor | null;
     if (current && current.assetType === kind && !options.some((o) => o.id === current.assetId)) {
@@ -116,7 +138,9 @@ export class AssetForm implements OnInit {
     this.form = this.buildForm(next, null);
     // Le nom et la zone déjà saisis sont conservés quand on change de type d'actif.
     this.form.controls['name']?.setValue(previous['name'] ?? '');
-    this.form.controls['zoneId']?.setValue((previous['zoneId'] as number | null | undefined) ?? null);
+    this.form.controls['zoneId']?.setValue(
+      (previous['zoneId'] as number | null | undefined) ?? null,
+    );
     this.watch();
   }
 
@@ -154,13 +178,23 @@ export class AssetForm implements OnInit {
   }
 
   private buildForm(category: CategoryKey, item: Asset | null): AssetFormGroup {
-    const text = (key: string, validators: Array<(c: AbstractControl) => ValidationErrors | null>, fallback: FieldValue = '') =>
-      new FormControl<FieldValue>(((item as unknown as Record<string, FieldValue> | null)?.[key] ?? fallback), validators);
+    const text = (
+      key: string,
+      validators: Array<(c: AbstractControl) => ValidationErrors | null>,
+      fallback: FieldValue = '',
+    ) =>
+      new FormControl<FieldValue>(
+        (item as unknown as Record<string, FieldValue> | null)?.[key] ?? fallback,
+        validators,
+      );
     const name = text('name', [Validators.required, Validators.maxLength(255)]);
     const zone = text('zoneId', [Validators.required], null);
     switch (category) {
       case 'zones':
-        return new FormGroup({ name, description: text('description', [Validators.maxLength(255)]) });
+        return new FormGroup({
+          name,
+          description: text('description', [Validators.maxLength(255)]),
+        });
       case 'pipes':
         return new FormGroup({
           name,
@@ -169,7 +203,12 @@ export class AssetForm implements OnInit {
           diameterMm: text('diameterMm', [positive, integer], null),
         });
       case 'tanks':
-        return new FormGroup({ name, zoneId: zone, capacityM3: text('capacityM3', [positive], null) });
+        return new FormGroup({
+          name,
+          zoneId: zone,
+          capacityM3: text('capacityM3', [positive], null),
+          heightM: text('heightM', [positive], null),
+        });
       case 'pumps':
         return new FormGroup({ name, zoneId: zone });
       case 'sensors':
@@ -192,7 +231,10 @@ export class AssetForm implements OnInit {
       return;
     }
     const dropInvalidAsset = () => {
-      if (c['assetId'].value !== null && !this.assetOptions().some((o) => o.id === c['assetId'].value)) {
+      if (
+        c['assetId'].value !== null &&
+        !this.assetOptions().some((o) => o.id === c['assetId'].value)
+      ) {
         c['assetId'].setValue(null);
       }
     };
@@ -215,17 +257,34 @@ export class AssetForm implements OnInit {
   private toValue(): AssetFormValue {
     const v = this.form.getRawValue();
     const str = (x: FieldValue | undefined): string => String(x ?? '').trim();
-    const num = (x: FieldValue | undefined): number | null => (x === null || x === undefined || x === '' ? null : Number(x));
+    const num = (x: FieldValue | undefined): number | null =>
+      x === null || x === undefined || x === '' ? null : Number(x);
     switch (this.category()) {
       case 'zones':
-        return { category: 'zones', body: { name: str(v['name']), description: str(v['description']) || null } };
+        return {
+          category: 'zones',
+          body: { name: str(v['name']), description: str(v['description']) || null },
+        };
       case 'pipes':
         return {
           category: 'pipes',
-          body: { name: str(v['name']), zoneId: Number(v['zoneId']), lengthM: num(v['lengthM']), diameterMm: num(v['diameterMm']) },
+          body: {
+            name: str(v['name']),
+            zoneId: Number(v['zoneId']),
+            lengthM: num(v['lengthM']),
+            diameterMm: num(v['diameterMm']),
+          },
         };
       case 'tanks':
-        return { category: 'tanks', body: { name: str(v['name']), zoneId: Number(v['zoneId']), capacityM3: num(v['capacityM3']) } };
+        return {
+          category: 'tanks',
+          body: {
+            name: str(v['name']),
+            zoneId: Number(v['zoneId']),
+            capacityM3: num(v['capacityM3']),
+            heightM: num(v['heightM']),
+          },
+        };
       case 'pumps':
         return { category: 'pumps', body: { name: str(v['name']), zoneId: Number(v['zoneId']) } };
       case 'sensors':

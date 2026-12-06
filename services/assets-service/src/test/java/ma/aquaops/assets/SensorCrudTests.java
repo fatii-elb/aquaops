@@ -155,4 +155,25 @@ class SensorCrudTests {
             "{\"name\":\"P1\",\"type\":\"TEMPERATURE\",\"zoneId\":" + zone
                 + ",\"assetType\":\"PUMP\",\"assetId\":" + pump + "}");
     }
+
+    @Test
+    void capteursDeQualiteDeLEauEtHauteurDeReservoir() throws Exception {
+        long zone = createZone();
+        long tank = create("/api/assets/tanks",
+            "{\"name\":\"R1\",\"zoneId\":" + zone + ",\"capacityM3\":1000,\"heightM\":6}");
+        mvc.perform(get("/api/assets/tanks/" + tank))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.heightM").value(6.0));
+        for (String type : new String[] {"PH", "TURBIDITY", "CHLORINE"}) {
+            long id = create("/api/assets/sensors",
+                "{\"name\":\"Q\",\"type\":\"" + type + "\",\"zoneId\":" + zone
+                    + ",\"assetType\":\"TANK\",\"assetId\":" + tank + "}");
+            mvc.perform(get("/api/assets/sensors/" + id)).andExpect(jsonPath("$.type").value(type));
+        }
+        postSensorExpectBadRequest("{\"name\":\"Q\",\"type\":\"COLOR\",\"zoneId\":" + zone
+            + ",\"assetType\":\"TANK\",\"assetId\":" + tank + "}");
+        mvc.perform(post("/api/assets/tanks").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\":\"R2\",\"zoneId\":" + zone + ",\"heightM\":-1}"))
+            .andExpect(status().isBadRequest());
+    }
 }

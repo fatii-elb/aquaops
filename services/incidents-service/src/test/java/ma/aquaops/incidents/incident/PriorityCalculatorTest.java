@@ -12,6 +12,7 @@ class PriorityCalculatorTest {
             "LEAK_SUSPECTED,CRITICAL",
             "PUMP_FAULT,HIGH",
             "LOW_LEVEL,LOW",
+            "WATER_QUALITY,HIGH",
             "SENSOR_SILENT,MEDIUM",
             "TYPE_INCONNU,MEDIUM"
     })
