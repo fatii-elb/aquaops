@@ -1,0 +1,17 @@
+services:
+  modsec-proxy:
+    image: owasp/modsecurity-crs:nginx
+    ports: ["127.0.0.1:8082:8082"]
+    environment:
+      - BACKEND=http://aquaops-test-gateway-1:8080
+      - PORT=8082
+      - MODSEC_AUDIT_LOG=/var/log/nginx-aquaops/modsec_audit.log
+      - MODSEC_AUDIT_LOG_FORMAT=JSON
+      - MODSEC_RULE_ENGINE=On
+    volumes:
+      - /var/log/aquaops/modsecurity:/var/log/nginx-aquaops
+    networks: [aq]
+networks:
+  aq:
+    external: true
+    name: aquaops-test_backend
