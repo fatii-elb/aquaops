@@ -17,11 +17,11 @@ import org.springframework.web.server.ResponseStatusException;
  */
 @RestController
 @RequestMapping("/api/incidents/stats/dashboard")
-public class IncidentStatsController {
+public class IncidentDashboardStatsController {
 
     private final IncidentStatsRepository repository;
 
-    public IncidentStatsController(IncidentStatsRepository repository) {
+    public IncidentDashboardStatsController(IncidentStatsRepository repository) {
         this.repository = repository;
     }
 
