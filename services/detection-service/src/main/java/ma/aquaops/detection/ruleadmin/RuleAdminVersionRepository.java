@@ -4,7 +4,7 @@ import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
 
-public interface DetectionRuleVersionRepository extends JpaRepository<DetectionRuleVersion, Long> {
+public interface RuleAdminVersionRepository extends JpaRepository<DetectionRuleVersion, Long> {
 
     List<DetectionRuleVersion> findByRuleIdOrderByRevisionDesc(Long ruleId);
 

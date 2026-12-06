@@ -6,7 +6,7 @@ import java.util.List;
 /**
  * Evenement d'audit d'une regle (contrat contracts/events/rule-events.v1.json). Publie sur Kafka apres la validation
  * de la transaction ; assets-service l'inscrit dans le journal d'audit. La trace durable et complete reste la table
- * detection_rule_version, ecrite dans la meme transaction que la modification.
+ * rule_admin_version, ecrite dans la meme transaction que la modification.
  *
  * @param eventType RULE_CREATED, RULE_UPDATED, RULE_ENABLED, RULE_DISABLED, RULE_RESTORED ou RULE_ACCESS_DENIED
  */

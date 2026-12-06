@@ -5,7 +5,7 @@ import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 
-public interface DetectionRuleRepository extends JpaRepository<DetectionRule, Long>, JpaSpecificationExecutor<DetectionRule> {
+public interface RuleAdminRuleRepository extends JpaRepository<DetectionRule, Long>, JpaSpecificationExecutor<DetectionRule> {
 
     Optional<DetectionRule> findByCodeAndScopeKey(String code, String scopeKey);
 
