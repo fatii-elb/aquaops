@@ -18,6 +18,7 @@ import {
   timer,
 } from 'rxjs';
 import { loadAppConfig } from '../../core/app-config';
+import { AuthService } from '../../core/auth.service';
 import { AppShell } from '../../core/layout/app-shell';
 import { DashboardApi } from './data/dashboard-api';
 import {
@@ -27,28 +28,42 @@ import {
   ZONE_STATE_LABELS,
   bars,
   dayBars,
+  donut,
+  dualChart,
   formatCount,
   formatDuration,
-  lineChart,
+  initials,
+  mean,
+  networkLayout,
+  sparkline,
+  sum,
   typeLabel,
-  CHART_H,
-  CHART_W,
+  DONUT_C,
+  DUAL_H,
+  DUAL_W,
+  MAP_H,
+  MAP_W,
 } from './data/dashboard-format';
 import {
   DashboardOverview,
   FilterState,
   Period,
   Series,
-  SeriesType,
   Severity,
   ZoneState,
+  ZoneStatus,
 } from './data/dashboard.model';
 import { ZoneCards } from './zone-cards/zone-cards';
 
 const SEVERITY_ORDER = ['CRITICAL', 'HIGH', 'MEDIUM', 'LOW'];
 
+const STATE_RANK: Record<ZoneState, number> = { CRITIQUE: 3, ALERTE: 2, INCONNU: 1, NORMAL: 0 };
+
 /**
- * Tableau de supervision (T-10). Toutes les données viennent de dashboard-service : aucune valeur en dur.
+ * Tableau de supervision (T-10), au style de la maquette d'origine (bandeau d'accueil, tuiles avec mini-courbes,
+ * schéma du réseau, donut des anomalies). Toutes les données viennent de dashboard-service : aucune valeur en dur.
+ * Les widgets de la maquette sans source réelle (météo, qualité de l'eau, état Kafka/K3s) sont remplacés par des
+ * informations réelles : santé des sources du tableau de bord, capteurs actifs, zones par état.
  * Actualisation automatique (dashboardRefreshSeconds de config.json), suspendue quand l'onglet est masqué ;
  * chaque changement de filtre recharge tous les widgets.
  */
@@ -61,6 +76,7 @@ const SEVERITY_ORDER = ['CRITICAL', 'HIGH', 'MEDIUM', 'LOW'];
 export class Dashboard {
   private readonly api = inject(DashboardApi);
   private readonly router = inject(Router);
+  protected readonly userName = inject(AuthService).username || 'Superviseur';
   private readonly destroyRef = inject(DestroyRef);
   private readonly reload$ = new Subject<void>();
 
@@ -70,10 +86,10 @@ export class Dashboard {
     severity: null,
     period: '24h',
   });
-  protected readonly seriesType = signal<SeriesType>('PRESSURE');
-
   protected readonly overview = signal<DashboardOverview | null>(null);
-  protected readonly series = signal<Series | null>(null);
+  /** Séries de débit et de pression (null : télémétrie indisponible pour cette série). */
+  protected readonly flowSeries = signal<Series | null>(null);
+  protected readonly pressureSeries = signal<Series | null>(null);
   protected readonly seriesError = signal(false);
   /** Message d'erreur réseau du dernier chargement (les données précédentes restent affichées). */
   protected readonly error = signal<string | null>(null);
@@ -99,13 +115,11 @@ export class Dashboard {
     key: key as Severity,
     label: SEVERITY_LABELS[key],
   }));
-  protected readonly seriesTypes: { key: SeriesType; label: string; unit: string }[] = [
-    { key: 'PRESSURE', label: 'Pression', unit: 'bar' },
-    { key: 'FLOW', label: 'Débit', unit: 'm³/h' },
-    { key: 'LEVEL', label: 'Niveau', unit: 'm' },
-  ];
-  protected readonly chartW = CHART_W;
-  protected readonly chartH = CHART_H;
+  protected readonly dualW = DUAL_W;
+  protected readonly dualH = DUAL_H;
+  protected readonly mapW = MAP_W;
+  protected readonly mapH = MAP_H;
+  protected readonly donutC = DONUT_C;
 
   protected readonly kpis = computed(() => this.overview()?.kpis ?? null);
   protected readonly zones = computed(() => this.overview()?.zones ?? []);
@@ -123,9 +137,6 @@ export class Dashboard {
       'CLOSED',
     ]),
   );
-  protected readonly typeBars = computed(() =>
-    bars(this.overview()?.anomalies?.byType, TYPE_LABELS),
-  );
   protected readonly days = computed(() => {
     const o = this.overview();
     return dayBars(o?.incidents?.byDay, o?.anomalies?.byDay);
@@ -134,12 +145,65 @@ export class Dashboard {
     Math.max(1, ...this.days().map((d) => Math.max(d.incidents, d.anomalies))),
   );
   protected readonly chart = computed(() => {
-    const s = this.series();
-    return s ? lineChart(s.points, s.from, s.to) : null;
+    const f = this.flowSeries();
+    const p = this.pressureSeries();
+    const ref = f ?? p;
+    return ref ? dualChart(f?.points, p?.points, ref.from, ref.to) : null;
   });
-  protected readonly seriesUnit = computed(
-    () => this.seriesTypes.find((t) => t.key === this.seriesType())?.unit ?? '',
+  protected readonly chartRange = computed(() => {
+    const ref = this.flowSeries() ?? this.pressureSeries();
+    return ref ? { from: ref.from, to: ref.to, step: ref.stepSeconds } : null;
+  });
+  protected readonly flowSpark = computed(() => sparkline(this.flowSeries()?.points));
+  protected readonly pressureSpark = computed(() => sparkline(this.pressureSeries()?.points));
+  /** Débit total : somme des derniers débits connus par zone. */
+  protected readonly totalFlow = computed(() => sum(this.zones().map((z) => z.flowM3h)));
+  /** Pression moyenne : moyenne des dernières pressions connues par zone. */
+  protected readonly avgPressure = computed(() => mean(this.zones().map((z) => z.pressureBar)));
+  /** Évolution du débit sur la période : premier et dernier point de la série. */
+  protected readonly flowTrend = computed(() => trend(this.flowSeries()));
+  protected readonly pressureState = computed(() => {
+    const zones = this.zones().filter((z) => z.pressureBar !== null);
+    if (zones.length === 0) return null;
+    const worst = Math.max(...zones.map((z) => STATE_RANK[z.state] ?? 0));
+    return worst >= 2 ? 'Hors plage' : 'Nominal';
+  });
+  protected readonly sensorRatio = computed(() => {
+    const k = this.kpis();
+    return k?.totalSensors ? Math.round(((k.activeSensors ?? 0) / k.totalSensors) * 100) : 0;
+  });
+  protected readonly anomalyDonut = computed(() =>
+    donut(this.overview()?.anomalies?.byType, TYPE_LABELS),
   );
+  protected readonly network = computed(() => networkLayout(this.zones()));
+  /** Zone la plus dégradée (affichée en bulle sur le schéma), si elle n'est pas normale. */
+  protected readonly focusZone = computed<ZoneStatus | null>(() => {
+    const sorted = [...this.zones()].sort(
+      (a, b) =>
+        (STATE_RANK[b.state] ?? 0) - (STATE_RANK[a.state] ?? 0) ||
+        b.criticalIncidents - a.criticalIncidents ||
+        b.openIncidents - a.openIncidents,
+    );
+    return sorted[0] && STATE_RANK[sorted[0].state] >= 2 ? sorted[0] : null;
+  });
+  protected readonly focusNode = computed(() => {
+    const z = this.focusZone();
+    return z ? (this.network().nodes.find((n) => n.zone.id === z.id) ?? null) : null;
+  });
+  protected readonly sourceList = computed(() =>
+    Object.entries(this.overview()?.sources ?? {}).map(([key, s]) => ({
+      key,
+      ...(SOURCES[key] ?? { label: key, detail: '', icon: 'dns' }),
+      up: s.status === 'UP',
+      message: s.message,
+    })),
+  );
+  protected readonly sourcesUp = computed(() => this.sourceList().filter((s) => s.up).length);
+  protected readonly allSourcesUp = computed(
+    () => this.sourceList().length > 0 && this.sourcesUp() === this.sourceList().length,
+  );
+  /** Indicateur « en direct » : dernières données reçues, actualisation active et sans erreur. */
+  protected readonly live = computed(() => !!this.lastUpdate() && !this.paused() && !this.error());
   protected readonly downSources = computed(() =>
     Object.entries(this.overview()?.sources ?? {})
       .filter(([, s]) => s.status === 'DOWN')
@@ -159,7 +223,16 @@ export class Dashboard {
     );
   });
 
-  protected readonly fmt = { count: formatCount, duration: formatDuration, type: typeLabel };
+  protected readonly fmt = {
+    count: formatCount,
+    duration: formatDuration,
+    type: typeLabel,
+    initials,
+    num: (v: number | null | undefined, digits = 1) =>
+      v === null || v === undefined
+        ? '—'
+        : v.toLocaleString('fr-FR', { maximumFractionDigits: digits }),
+  };
   protected readonly severityLabels = SEVERITY_LABELS;
   protected readonly statusLabels = STATUS_LABELS;
   protected readonly zoneStateLabels = ZONE_STATE_LABELS;
@@ -210,11 +283,6 @@ export class Dashboard {
 
   setSeverity(value: string): void {
     this.update({ severity: value === '' ? null : (value as Severity) });
-  }
-
-  setSeriesType(type: SeriesType): void {
-    this.seriesType.set(type);
-    this.refresh();
   }
 
   resetFilters(): void {
@@ -276,6 +344,47 @@ export class Dashboard {
     });
   }
 
+  protected zoneColor(state: ZoneState): string {
+    return (
+      { NORMAL: '#006947', ALERTE: '#f59e0b', CRITIQUE: '#ba1a1a' }[state as string] ?? '#727783'
+    );
+  }
+
+  protected zoneNodeClass(state: ZoneState): string {
+    return (
+      {
+        NORMAL: 'bg-primary text-on-primary ring-primary-fixed',
+        ALERTE: 'bg-amber-500 text-surface-container-lowest ring-amber-200',
+        CRITIQUE: 'bg-error text-on-error ring-error-container animate-pulse',
+      }[state as string] ?? 'bg-secondary text-surface-container-lowest ring-surface-container-high'
+    );
+  }
+
+  /** Style d'une ligne « incident récent » selon sa priorité (fond, pastille, icône). */
+  protected incidentTone(p: string): { card: string; icon: string; symbol: string; time: string } {
+    return (
+      {
+        CRITICAL: {
+          card: 'bg-error-container/30 hover:bg-error-container/45',
+          icon: 'bg-error text-on-error',
+          symbol: 'error',
+          time: 'text-error',
+        },
+        HIGH: {
+          card: 'bg-amber-500/10 hover:bg-amber-500/15',
+          icon: 'bg-amber-500 text-surface-container-lowest',
+          symbol: 'warning',
+          time: 'text-amber-700',
+        },
+      }[p] ?? {
+        card: 'bg-surface-container-low/70 hover:bg-surface-container-low',
+        icon: 'bg-primary-fixed text-primary',
+        symbol: 'info',
+        time: 'text-secondary',
+      }
+    );
+  }
+
   protected priorityClass(p: string): string {
     return (
       {
@@ -298,12 +407,14 @@ export class Dashboard {
     const now = new Date();
     return forkJoin({
       overview: this.api.overview(filters, now),
-      series: this.api.series(this.seriesType(), filters, now).pipe(catchError(() => of(null))),
+      flow: this.api.series('FLOW', filters, now).pipe(catchError(() => of(null))),
+      pressure: this.api.series('PRESSURE', filters, now).pipe(catchError(() => of(null))),
     }).pipe(
-      tap(({ overview, series }) => {
+      tap(({ overview, flow, pressure }) => {
         this.overview.set(overview);
-        this.series.set(series);
-        this.seriesError.set(series === null);
+        this.flowSeries.set(flow);
+        this.pressureSeries.set(pressure);
+        this.seriesError.set(flow === null && pressure === null);
         this.error.set(null);
         this.lastUpdate.set(new Date());
         if (filters.zoneId === null) {
@@ -328,6 +439,29 @@ export class Dashboard {
       }),
     );
   }
+}
+
+/** Sources lues par dashboard-service, telles qu'affichées dans « Santé des services ». */
+const SOURCES: Record<string, { label: string; detail: string; icon: string }> = {
+  assets: { label: 'Réseau & actifs', detail: 'assets-service • zones et capteurs', icon: 'hub' },
+  incidents: {
+    label: 'Incidents',
+    detail: 'incidents-service • tickets et affectations',
+    icon: 'emergency',
+  },
+  detection: { label: 'Détection', detail: 'detection-service • moteur de règles', icon: 'rule' },
+  telemetry: {
+    label: 'Télémétrie',
+    detail: 'telemetry-service • séries temporelles',
+    icon: 'sensors',
+  },
+};
+
+/** Variation en % entre le premier et le dernier point d'une série (null si incalculable). */
+function trend(s: Series | null): number | null {
+  const pts = s?.points ?? [];
+  if (pts.length < 2 || pts[0].avg === 0) return null;
+  return Math.round(((pts[pts.length - 1].avg - pts[0].avg) / Math.abs(pts[0].avg)) * 1000) / 10;
 }
 
 const SOURCE_LABELS: Record<string, string> = {

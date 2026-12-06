@@ -1,14 +1,31 @@
 <app-shell title="Supervision Réseau" active="dashboard" [alertsCount]="kpis()?.openAnomalies ?? null">
   <div class="flex w-full flex-col gap-space-xl px-space-xl pb-space-3xl pt-space-xl">
 
-    <!-- ===== En-tête : titre, état de l'actualisation, filtres ===== -->
+    <!-- ===== Bandeau d'accueil : salutation, état en direct, filtres ===== -->
     <section class="relative overflow-hidden rounded-xl bg-surface-container-lowest p-space-xl shadow-sm">
       <div class="pointer-events-none absolute -right-16 -top-20 h-80 w-80 rounded-full bg-primary-fixed/25 blur-3xl"></div>
+      <div class="pointer-events-none absolute -bottom-24 right-64 h-60 w-60 rounded-full bg-tertiary-fixed-dim/20 blur-2xl"></div>
       <div class="relative z-10 flex flex-col gap-space-lg">
-        <div class="flex flex-col justify-between gap-space-md lg:flex-row lg:items-center">
-          <div>
-            <h1 class="font-headline-lg text-headline-lg font-bold tracking-tight text-on-surface">Tableau de supervision</h1>
-            <p class="font-body-md text-body-md text-secondary" data-testid="refresh-state">
+        <div class="flex flex-col justify-between gap-space-lg lg:flex-row lg:items-center">
+          <div class="flex flex-col">
+            <div class="mb-1 flex flex-wrap items-center gap-space-sm">
+              <h1 class="font-headline-lg text-headline-lg font-bold tracking-tight text-on-surface">Bonjour {{ userName }} 👋</h1>
+              @if (live()) {
+                <span class="inline-flex items-center gap-1.5 rounded-full bg-tertiary-fixed/30 px-2.5 py-0.5 font-label-sm text-label-sm font-bold text-tertiary" data-testid="live">
+                  <span class="h-1.5 w-1.5 animate-pulse rounded-full bg-tertiary"></span>
+                  Télémétrie en direct
+                </span>
+              } @else {
+                <span class="inline-flex items-center gap-1.5 rounded-full bg-surface-container-high px-2.5 py-0.5 font-label-sm text-label-sm font-bold text-secondary">
+                  <span class="h-1.5 w-1.5 rounded-full bg-secondary"></span>
+                  {{ paused() ? 'En pause' : 'Hors ligne' }}
+                </span>
+              }
+            </div>
+            <p class="font-body-md text-body-md text-secondary">
+              Supervision en temps réel du réseau de distribution d'eau potable.
+            </p>
+            <p class="font-label-sm text-label-sm text-secondary" data-testid="refresh-state">
               @if (paused()) {
                 Actualisation suspendue (onglet masqué).
               } @else {
@@ -17,11 +34,30 @@
               }
             </p>
           </div>
-          <button type="button" (click)="refresh()" data-testid="refresh"
-            class="flex items-center gap-1.5 self-start rounded-xl bg-primary px-space-md py-2 font-label-md text-label-md font-semibold text-on-primary shadow-sm transition-all hover:brightness-110 active:scale-95">
-            <span class="material-symbols-outlined text-[18px]" [class.animate-spin]="refreshing()">sync</span>
-            <span>Rafraîchir</span>
-          </button>
+
+          <div class="flex flex-wrap items-center gap-space-md">
+            <div class="flex items-center gap-space-md rounded-xl bg-surface-container-low px-space-md py-space-sm shadow-inner">
+              <div class="flex items-center gap-2">
+                <span class="material-symbols-outlined text-[20px] {{ allSourcesUp() ? 'text-tertiary' : 'text-amber-600' }}" style="font-variation-settings: 'FILL' 1;">
+                  {{ allSourcesUp() ? 'verified' : 'report' }}
+                </span>
+                <div class="flex flex-col">
+                  <span class="font-label-md text-label-md font-bold text-on-surface">{{ sourcesUp() }}/{{ sourceList().length }} sources en ligne</span>
+                  <span class="font-label-sm text-label-sm text-secondary">{{ zones().length }} zone(s) supervisée(s)</span>
+                </div>
+              </div>
+              <div class="h-6 w-px bg-outline-variant/60"></div>
+              <div class="flex items-center gap-1.5 text-secondary">
+                <span class="material-symbols-outlined text-[16px] text-tertiary" [class.animate-spin]="refreshing()">autorenew</span>
+                <span class="font-mono-telemetry text-mono-telemetry">Rafraîch. {{ refreshSeconds() }} s</span>
+              </div>
+            </div>
+            <button type="button" (click)="refresh()" data-testid="refresh"
+              class="flex items-center gap-1.5 rounded-xl bg-primary px-space-md py-2 font-label-md text-label-md font-semibold text-on-primary shadow-sm transition-all hover:brightness-110 active:scale-95">
+              <span class="material-symbols-outlined text-[18px]" [class.animate-spin]="refreshing()">sync</span>
+              <span>Rafraîchir</span>
+            </button>
+          </div>
         </div>
 
         <!-- Filtres : ils s'appliquent à tous les widgets -->
@@ -88,7 +124,8 @@
       </div>
     }
     @if (downSources().length > 0) {
-      <div role="status" data-testid="partial" class="rounded-xl bg-amber-100 px-space-md py-space-sm font-label-md text-label-md text-amber-800">
+      <div role="status" data-testid="partial" class="flex items-center gap-space-sm rounded-xl bg-amber-100 px-space-md py-space-sm font-label-md text-label-md text-amber-800">
+        <span class="material-symbols-outlined text-[18px]">report</span>
         Données partielles : service {{ downSources().join(', ') }} indisponible. Les valeurs concernées sont affichées « — ».
       </div>
     }
@@ -97,43 +134,104 @@
       <p class="font-body-md text-body-md text-secondary" data-testid="loading" aria-live="polite">Chargement du tableau de bord…</p>
     } @else if (overview(); as o) {
 
-      <!-- ===== KPI ===== -->
+      <!-- ===== Tuiles KPI ===== -->
       <section class="grid grid-cols-1 gap-space-md sm:grid-cols-2 lg:grid-cols-5" aria-label="Indicateurs clés">
-        <a routerLink="/incidents" [queryParams]="incidentsQuery({ status: 'active' })" data-testid="kpi-incidents"
-          class="flex flex-col justify-between rounded-xl p-space-lg shadow-sm transition-shadow hover:shadow-md {{ (kpis()?.criticalIncidents ?? 0) > 0 ? 'bg-error-container/30' : 'bg-surface-container-lowest' }}">
-          <div class="flex items-start justify-between">
-            <div class="flex flex-col">
-              <span class="font-label-sm text-label-sm font-semibold uppercase tracking-wider text-secondary">Incidents ouverts</span>
-              <span class="mt-1 font-metric-value text-metric-value font-bold text-on-surface">{{ fmt.count(kpis()?.openIncidents) }}</span>
-            </div>
-            <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-error-container text-error">
-              <span class="material-symbols-outlined text-[20px]">emergency</span>
-            </div>
-          </div>
-          <span class="mt-space-md font-label-sm text-label-sm text-secondary">
-            dont <strong class="text-error">{{ fmt.count(kpis()?.criticalIncidents) }}</strong> critique(s) •
-            {{ fmt.count(kpis()?.unassignedIncidents) }} non affecté(s)
-          </span>
-        </a>
 
-        <a routerLink="/incidents" [queryParams]="incidentsQuery({ status: 'resolved' })" data-testid="kpi-mttr"
-          class="flex flex-col justify-between rounded-xl bg-surface-container-lowest p-space-lg shadow-sm transition-shadow hover:shadow-md">
+        <!-- Débit total -->
+        <a routerLink="/telemetry" data-testid="kpi-flow"
+          class="group relative flex flex-col justify-between overflow-hidden rounded-xl bg-surface-container-lowest p-space-lg shadow-sm transition-shadow hover:shadow-md">
           <div class="flex items-start justify-between">
             <div class="flex flex-col">
-              <span class="font-label-sm text-label-sm font-semibold uppercase tracking-wider text-secondary">Temps moyen de résolution</span>
-              <span class="mt-1 font-metric-value text-metric-value font-bold text-on-surface">{{ fmt.duration(kpis()?.meanResolutionSeconds) }}</span>
+              <span class="font-label-sm text-label-sm font-semibold uppercase tracking-wider text-secondary">Débit total</span>
+              <div class="mt-1 flex items-baseline gap-1">
+                <span class="font-metric-value text-metric-value font-bold text-on-surface">{{ fmt.num(totalFlow(), 0) }}</span>
+                <span class="font-label-md text-label-md text-secondary">m³/h</span>
+              </div>
             </div>
             <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-primary-fixed text-primary">
-              <span class="material-symbols-outlined text-[20px]">timer</span>
+              <span class="material-symbols-outlined text-[20px]" style="font-variation-settings: 'FILL' 1;">water_drop</span>
             </div>
           </div>
-          <span class="mt-space-md font-label-sm text-label-sm text-secondary">
-            {{ fmt.count(o.incidents?.resolved) }} résolu(s) sur {{ fmt.count(o.incidents?.total) }} sur la période
-          </span>
+          <div class="mt-space-md flex items-end justify-between gap-2">
+            @if (flowTrend(); as t) {
+              <span class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-label-sm text-label-sm font-semibold {{ t >= 0 ? 'bg-tertiary-fixed/30 text-tertiary' : 'bg-amber-100 text-amber-800' }}">
+                <span class="material-symbols-outlined text-[14px]">{{ t >= 0 ? 'trending_up' : 'trending_down' }}</span>
+                {{ t > 0 ? '+' : '' }}{{ t }}%
+                <span class="font-normal text-secondary">sur la période</span>
+              </span>
+            } @else {
+              <span class="font-label-sm text-label-sm text-secondary">{{ zones().length }} zone(s)</span>
+            }
+            @if (flowSpark(); as sp) {
+              <svg class="h-7 w-20 shrink-0 overflow-visible text-primary" fill="none" viewBox="0 0 80 28" aria-hidden="true">
+                <path [attr.d]="sp.area" fill="currentColor" fill-opacity="0.12" stroke="none"></path>
+                <path [attr.d]="sp.line" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5"></path>
+              </svg>
+            }
+          </div>
         </a>
 
+        <!-- Pression moyenne -->
+        <a routerLink="/telemetry" data-testid="kpi-pressure"
+          class="group relative flex flex-col justify-between overflow-hidden rounded-xl bg-surface-container-lowest p-space-lg shadow-sm transition-shadow hover:shadow-md">
+          <div class="flex items-start justify-between">
+            <div class="flex flex-col">
+              <span class="font-label-sm text-label-sm font-semibold uppercase tracking-wider text-secondary">Pression moy.</span>
+              <div class="mt-1 flex items-baseline gap-1">
+                <span class="font-metric-value text-metric-value font-bold text-on-surface">{{ fmt.num(avgPressure()) }}</span>
+                <span class="font-label-md text-label-md text-secondary">bar</span>
+              </div>
+            </div>
+            <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-tertiary-fixed/40 text-tertiary">
+              <span class="material-symbols-outlined text-[20px]">speed</span>
+            </div>
+          </div>
+          <div class="mt-space-md flex items-end justify-between gap-2">
+            @if (pressureState(); as ps) {
+              <span class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-label-sm text-label-sm font-semibold {{ ps === 'Nominal' ? 'bg-tertiary-fixed/30 text-tertiary' : 'bg-amber-100 text-amber-800' }}">
+                <span class="material-symbols-outlined text-[14px]">{{ ps === 'Nominal' ? 'check_circle' : 'warning' }}</span>
+                {{ ps }}
+              </span>
+            } @else {
+              <span class="font-label-sm text-label-sm text-secondary">Aucune mesure</span>
+            }
+            @if (pressureSpark(); as sp) {
+              <svg class="h-7 w-20 shrink-0 overflow-visible text-tertiary" fill="none" viewBox="0 0 80 28" aria-hidden="true">
+                <path [attr.d]="sp.area" fill="currentColor" fill-opacity="0.12" stroke="none"></path>
+                <path [attr.d]="sp.line" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5"></path>
+              </svg>
+            }
+          </div>
+        </a>
+
+        <!-- Capteurs actifs -->
+        <a routerLink="/telemetry" [queryParams]="incidentsQuery({ type: null, priority: null })" data-testid="kpi-sensors"
+          class="group relative flex flex-col justify-between overflow-hidden rounded-xl bg-surface-container-lowest p-space-lg shadow-sm transition-shadow hover:shadow-md">
+          <div class="flex items-start justify-between">
+            <div class="flex flex-col">
+              <span class="font-label-sm text-label-sm font-semibold uppercase tracking-wider text-secondary">Capteurs actifs</span>
+              <div class="mt-1 flex items-baseline gap-1">
+                <span class="font-metric-value text-metric-value font-bold text-on-surface">{{ fmt.count(kpis()?.activeSensors) }}</span>
+                <span class="font-label-md text-label-md text-secondary">/ {{ fmt.count(kpis()?.totalSensors) }}</span>
+              </div>
+            </div>
+            <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-secondary-container text-primary">
+              <span class="material-symbols-outlined text-[20px]">sensors</span>
+            </div>
+          </div>
+          <div class="mt-space-md flex items-center justify-between gap-2">
+            <div class="h-2 flex-1 overflow-hidden rounded-full bg-surface-container">
+              <div class="h-full rounded-full bg-primary transition-all duration-700" [style.width.%]="sensorRatio()"></div>
+            </div>
+            <span class="font-mono-telemetry text-mono-telemetry {{ (kpis()?.silentSensors ?? 0) > 0 ? 'text-amber-700' : 'text-secondary' }}">
+              {{ fmt.count(kpis()?.silentSensors) }} silencieux
+            </span>
+          </div>
+        </a>
+
+        <!-- Anomalies ouvertes -->
         <a routerLink="/alerts" [queryParams]="alertsQuery({ status: 'OPEN' })" data-testid="kpi-anomalies"
-          class="flex flex-col justify-between rounded-xl bg-surface-container-lowest p-space-lg shadow-sm transition-shadow hover:shadow-md">
+          class="group relative flex flex-col justify-between overflow-hidden rounded-xl bg-surface-container-lowest p-space-lg shadow-sm transition-shadow hover:shadow-md">
           <div class="flex items-start justify-between">
             <div class="flex flex-col">
               <span class="font-label-sm text-label-sm font-semibold uppercase tracking-wider text-secondary">Anomalies ouvertes</span>
@@ -143,43 +241,41 @@
               <span class="material-symbols-outlined text-[20px]">warning</span>
             </div>
           </div>
-          <span class="mt-space-md font-label-sm text-label-sm text-secondary">
-            {{ fmt.count(o.anomalies?.total) }} détectée(s) sur la période
-          </span>
+          <div class="mt-space-md flex items-center justify-between font-label-sm text-label-sm text-secondary">
+            <span>{{ fmt.count(o.anomalies?.total) }} détectée(s)</span>
+            <span>{{ fmt.count(o.anomalies?.resolved) }} résolue(s)</span>
+          </div>
         </a>
 
-        <a routerLink="/telemetry" [queryParams]="incidentsQuery({ type: null, priority: null })" data-testid="kpi-sensors"
-          class="flex flex-col justify-between rounded-xl bg-surface-container-lowest p-space-lg shadow-sm transition-shadow hover:shadow-md">
+        <!-- Incidents actifs -->
+        <a routerLink="/incidents" [queryParams]="incidentsQuery({ status: 'active' })" data-testid="kpi-incidents"
+          class="group relative flex flex-col justify-between overflow-hidden rounded-xl p-space-lg shadow-sm transition-shadow hover:shadow-md {{ (kpis()?.criticalIncidents ?? 0) > 0 ? 'bg-error-container/30' : 'bg-surface-container-lowest' }}">
           <div class="flex items-start justify-between">
             <div class="flex flex-col">
-              <span class="font-label-sm text-label-sm font-semibold uppercase tracking-wider text-secondary">Capteurs actifs</span>
-              <div class="mt-1 flex items-baseline gap-1">
-                <span class="font-metric-value text-metric-value font-bold text-on-surface">{{ fmt.count(kpis()?.activeSensors) }}</span>
-                <span class="font-label-md text-label-md text-secondary">/ {{ fmt.count(kpis()?.totalSensors) }}</span>
+              <span class="font-label-sm text-label-sm font-bold uppercase tracking-wider {{ (kpis()?.criticalIncidents ?? 0) > 0 ? 'text-error' : 'text-secondary' }}">Incidents actifs</span>
+              <div class="mt-1 flex items-baseline gap-2">
+                <span class="font-metric-value text-metric-value font-extrabold {{ (kpis()?.criticalIncidents ?? 0) > 0 ? 'text-error' : 'text-on-surface' }}">{{ fmt.count(kpis()?.openIncidents) }}</span>
+                <span class="font-label-sm text-label-sm font-semibold {{ (kpis()?.criticalIncidents ?? 0) > 0 ? 'text-error' : 'text-secondary' }}">dont {{ fmt.count(kpis()?.criticalIncidents) }} critique(s)</span>
               </div>
             </div>
-            <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-tertiary-fixed/40 text-tertiary">
-              <span class="material-symbols-outlined text-[20px]">sensors</span>
+            <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-error-container text-error">
+              <span class="material-symbols-outlined text-[20px]" [class.animate-bounce]="(kpis()?.criticalIncidents ?? 0) > 0">emergency</span>
             </div>
           </div>
-          <span class="mt-space-md font-label-sm text-label-sm text-secondary">
-            <strong class="{{ (kpis()?.silentSensors ?? 0) > 0 ? 'text-amber-700' : 'text-on-surface' }}">{{ fmt.count(kpis()?.silentSensors) }}</strong> silencieux
-          </span>
+          <div class="mt-space-md flex items-center justify-between font-label-sm text-label-sm">
+            @if ((kpis()?.criticalIncidents ?? 0) > 0) {
+              <span class="inline-flex items-center gap-1 font-semibold text-error">
+                <span class="h-2 w-2 animate-ping rounded-full bg-error"></span>
+                Action immédiate
+              </span>
+            } @else {
+              <span class="text-secondary">{{ fmt.count(kpis()?.unassignedIncidents) }} non affecté(s)</span>
+            }
+            <span class="flex items-center gap-0.5 font-bold text-primary group-hover:underline">
+              Inspecter <span class="material-symbols-outlined text-[14px]">arrow_forward</span>
+            </span>
+          </div>
         </a>
-
-        <div data-testid="kpi-zones" class="flex flex-col justify-between rounded-xl bg-surface-container-lowest p-space-lg shadow-sm">
-          <div class="flex items-start justify-between">
-            <span class="font-label-sm text-label-sm font-semibold uppercase tracking-wider text-secondary">Zones par état</span>
-            <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-secondary-container text-primary">
-              <span class="material-symbols-outlined text-[20px]">hub</span>
-            </div>
-          </div>
-          <dl class="mt-space-sm grid grid-cols-3 gap-space-xs text-center">
-            <div><dt class="font-label-sm text-label-sm text-tertiary">Normal</dt><dd class="font-headline-md text-headline-md font-bold text-on-surface">{{ fmt.count(zoneCount('NORMAL')) }}</dd></div>
-            <div><dt class="font-label-sm text-label-sm text-amber-700">Alerte</dt><dd class="font-headline-md text-headline-md font-bold text-on-surface">{{ fmt.count(zoneCount('ALERTE')) }}</dd></div>
-            <div><dt class="font-label-sm text-label-sm text-error">Critique</dt><dd class="font-headline-md text-headline-md font-bold text-on-surface">{{ fmt.count(zoneCount('CRITIQUE')) }}</dd></div>
-          </dl>
-        </div>
       </section>
 
       @if (empty()) {
@@ -188,173 +284,385 @@
         </p>
       }
 
+      <!-- ===== Schéma du réseau + incidents / santé des services ===== -->
+      <div class="grid grid-cols-1 gap-space-xl lg:grid-cols-12">
+
+        <section class="flex flex-col overflow-hidden rounded-xl bg-surface-container-lowest shadow-sm lg:col-span-8" aria-labelledby="map-title">
+          <div class="flex flex-wrap items-center justify-between gap-space-md p-space-lg">
+            <div class="flex items-center gap-2">
+              <h2 id="map-title" class="font-headline-md text-headline-md font-bold text-on-surface">Vue du réseau en temps réel</h2>
+              @if (live()) {
+                <span class="flex items-center gap-1 rounded-full bg-tertiary-fixed/30 px-2 py-0.5 font-label-sm text-label-sm font-bold text-tertiary">
+                  <span class="h-1.5 w-1.5 rounded-full bg-tertiary"></span> En ligne
+                </span>
+              }
+            </div>
+            <div class="flex items-center gap-space-sm rounded-lg bg-surface-container-low px-space-sm py-1 font-label-sm text-label-sm" data-testid="map-legend">
+              <span class="flex items-center gap-1 font-medium text-on-surface"><span class="h-2 w-2 rounded-full bg-tertiary"></span> Normal {{ fmt.count(zoneCount('NORMAL')) }}</span>
+              <span class="flex items-center gap-1 font-medium text-on-surface"><span class="h-2 w-2 rounded-full bg-amber-500"></span> Alerte {{ fmt.count(zoneCount('ALERTE')) }}</span>
+              <span class="flex items-center gap-1 font-medium text-on-surface"><span class="h-2 w-2 rounded-full bg-error"></span> Critique {{ fmt.count(zoneCount('CRITIQUE')) }}</span>
+            </div>
+          </div>
+
+          <div class="relative min-h-[440px] w-full flex-1 select-none overflow-hidden bg-linear-to-b from-[#eaf2fc] via-[#f2f7fd] to-[#e8f1fc]" data-testid="network-map">
+            <!-- Décor (eau) -->
+            <svg class="pointer-events-none absolute inset-0 h-full w-full opacity-40" [attr.viewBox]="'0 0 ' + mapW + ' ' + mapH" preserveAspectRatio="none" aria-hidden="true">
+              <path d="M 0,230 C 200,250 320,150 500,180 C 680,210 760,110 900,90 L 900,170 C 760,190 680,290 500,260 C 320,230 200,330 0,310 Z" fill="#cbe2fc"></path>
+            </svg>
+
+            <!-- Conduites : du nœud central vers chaque zone, couleur selon l'état de la zone -->
+            <svg class="absolute inset-0 h-full w-full" [attr.viewBox]="'0 0 ' + mapW + ' ' + mapH" preserveAspectRatio="none" aria-hidden="true">
+              @let net = network();
+              @if (net.nodes.length > 2) {
+                @for (n of net.nodes; track n.zone.id; let i = $index) {
+                  @let next = net.nodes[(i + 1) % net.nodes.length];
+                  <line [attr.x1]="n.x" [attr.y1]="n.y" [attr.x2]="next.x" [attr.y2]="next.y" stroke="#007bb9" stroke-width="2" opacity="0.35" stroke-linecap="round" vector-effect="non-scaling-stroke"></line>
+                }
+              }
+              @for (n of net.nodes; track n.zone.id) {
+                <line [attr.x1]="net.hub.x" [attr.y1]="net.hub.y" [attr.x2]="n.x" [attr.y2]="n.y"
+                  [attr.stroke]="n.zone.state === 'NORMAL' ? '#007bb9' : zoneColor(n.zone.state)"
+                  [attr.stroke-dasharray]="n.zone.state === 'CRITIQUE' ? '8,5' : null"
+                  stroke-width="5" opacity="0.85" stroke-linecap="round" vector-effect="non-scaling-stroke"></line>
+                <circle r="4.5" [attr.fill]="n.zone.state === 'NORMAL' ? '#6ffbbe' : '#ffdad6'">
+                  <animateMotion [attr.dur]="n.zone.state === 'NORMAL' ? '4s' : '2s'" repeatCount="indefinite"
+                    [attr.path]="'M ' + net.hub.x + ',' + net.hub.y + ' L ' + n.x + ',' + n.y"></animateMotion>
+                </circle>
+              }
+            </svg>
+
+            <!-- Nœud central -->
+            <div class="absolute -translate-x-1/2 -translate-y-1/2" [style.left.%]="(network().hub.x / mapW) * 100" [style.top.%]="(network().hub.y / mapH) * 100">
+              <div class="flex h-12 w-12 items-center justify-center rounded-2xl bg-primary text-on-primary shadow-lg ring-4 ring-primary-fixed">
+                <span class="material-symbols-outlined text-[26px]" style="font-variation-settings: 'FILL' 1;">water_drop</span>
+              </div>
+              <span class="absolute left-1/2 top-14 -translate-x-1/2 whitespace-nowrap rounded bg-surface-container-lowest/90 px-1.5 font-mono-telemetry text-mono-telemetry font-bold text-on-surface shadow-xs">
+                Réseau • {{ zones().length }} zone(s)
+              </span>
+            </div>
+
+            <!-- Zones -->
+            @for (n of network().nodes; track n.zone.id) {
+              <button type="button" (click)="openZone(n.zone.id)" [attr.data-zone]="n.zone.id"
+                [attr.aria-label]="n.zone.name + ' : ' + zoneStateLabels[n.zone.state] + ', voir les incidents'"
+                class="group absolute -translate-x-1/2 -translate-y-1/2" [style.left.%]="n.left" [style.top.%]="n.top">
+                <span class="flex h-10 w-10 items-center justify-center rounded-xl shadow-md ring-4 transition-transform group-hover:scale-110 {{ zoneNodeClass(n.zone.state) }}">
+                  <span class="material-symbols-outlined text-[22px]">{{ n.zone.pumpState ? 'water_pump' : 'location_city' }}</span>
+                </span>
+                <span class="absolute left-1/2 top-12 flex -translate-x-1/2 flex-col items-center whitespace-nowrap rounded-lg bg-surface-container-lowest/95 px-2 py-0.5 shadow-sm">
+                  <span class="font-label-sm text-label-sm font-bold text-on-surface">{{ n.zone.name }}</span>
+                  <span class="font-mono-telemetry text-[10px] text-secondary">
+                    {{ n.zone.pressureBar !== null ? fmt.num(n.zone.pressureBar) + ' bar' : '— bar' }} •
+                    {{ n.zone.flowM3h !== null ? fmt.num(n.zone.flowM3h) + ' m³/h' : '— m³/h' }}
+                  </span>
+                </span>
+              </button>
+            }
+
+            <!-- Bulle d'état : zone la plus dégradée, ou réseau nominal -->
+            @if (focusNode(); as f) {
+              <div class="absolute right-4 top-4 z-30 w-72 max-w-[45%] rounded-xl bg-surface-container-lowest p-space-md shadow-2xl" data-testid="map-focus">
+                <div class="mb-1.5 flex items-center gap-1.5">
+                  <span class="h-2 w-2 animate-ping rounded-full" [style.background]="zoneColor(f.zone.state)"></span>
+                  <span class="font-headline-md text-headline-md font-bold" [style.color]="zoneColor(f.zone.state)">{{ f.zone.name }} • {{ zoneStateLabels[f.zone.state] }}</span>
+                </div>
+                <p class="mb-2 font-body-sm text-body-sm font-medium text-on-surface">
+                  {{ f.zone.openIncidents }} incident(s) ouvert(s) dont {{ f.zone.criticalIncidents }} critique(s),
+                  {{ f.zone.openAnomalies }} anomalie(s) ouverte(s).
+                </p>
+                <dl class="mb-3 grid grid-cols-2 gap-x-space-md gap-y-0.5 font-label-sm text-label-sm text-secondary">
+                  <dt>Pression</dt><dd class="text-right font-mono-telemetry font-bold text-on-surface">{{ f.zone.pressureBar !== null ? fmt.num(f.zone.pressureBar) + ' bar' : '—' }}</dd>
+                  <dt>Débit</dt><dd class="text-right font-mono-telemetry font-bold text-on-surface">{{ f.zone.flowM3h !== null ? fmt.num(f.zone.flowM3h) + ' m³/h' : '—' }}</dd>
+                  <dt>Capteurs actifs</dt><dd class="text-right font-mono-telemetry font-bold text-on-surface">{{ f.zone.sensorsActive }}/{{ f.zone.sensorsTotal }}</dd>
+                  <dt>Dernière mesure</dt><dd class="text-right font-mono-telemetry text-on-surface">{{ time(f.zone.updatedAt) }}</dd>
+                </dl>
+                <div class="flex items-center gap-2">
+                  <button type="button" (click)="openZone(f.zone.id)"
+                    class="flex-1 rounded-lg px-2 py-1.5 text-center font-label-sm text-label-sm font-bold transition-all hover:brightness-110 {{ f.zone.state === 'CRITIQUE' ? 'bg-error text-on-error' : 'bg-amber-500 text-surface-container-lowest' }}">
+                    Voir les incidents
+                  </button>
+                  <a routerLink="/alerts" [queryParams]="alertsQuery({ zoneId: f.zone.id })" class="rounded-lg bg-surface-container px-2.5 py-1.5 font-label-sm text-label-sm font-medium text-on-surface transition-colors hover:bg-surface-container-high">
+                    Anomalies
+                  </a>
+                </div>
+              </div>
+            } @else if (zones().length > 0) {
+              <div class="absolute right-4 top-4 z-30 w-64 max-w-[45%] rounded-xl bg-surface-container-lowest/95 p-space-md shadow-lg" data-testid="map-ok">
+                <div class="mb-1 flex items-center gap-1.5">
+                  <span class="material-symbols-outlined text-[18px] text-tertiary" style="font-variation-settings: 'FILL' 1;">check_circle</span>
+                  <span class="font-label-md text-label-md font-bold text-tertiary">Réseau nominal</span>
+                </div>
+                <p class="font-body-sm text-body-sm text-secondary">Aucune zone en alerte ni en état critique sur la période.</p>
+              </div>
+            }
+
+            @if (zones().length === 0) {
+              <p class="absolute inset-x-0 bottom-6 text-center font-body-sm text-body-sm text-secondary">Aucune zone connue (service des actifs).</p>
+            }
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-2 bg-surface-container-low/50 px-space-lg py-space-md font-label-sm text-label-sm text-secondary">
+            <div class="flex flex-wrap items-center gap-space-lg">
+              <span>Capteurs sous surveillance : <strong class="text-on-surface">{{ fmt.count(kpis()?.totalSensors) }}</strong></span>
+              <span>Silencieux : <strong class="{{ (kpis()?.silentSensors ?? 0) > 0 ? 'text-amber-700' : 'text-on-surface' }}">{{ fmt.count(kpis()?.silentSensors) }}</strong></span>
+              <span>Débit total : <strong class="text-on-surface">{{ fmt.num(totalFlow(), 0) }} m³/h</strong></span>
+            </div>
+            <a routerLink="/assets" class="flex items-center gap-1 font-semibold text-primary hover:underline">
+              Réseau &amp; actifs <span class="material-symbols-outlined text-[14px]">chevron_right</span>
+            </a>
+          </div>
+        </section>
+
+        <div class="flex flex-col gap-space-lg lg:col-span-4">
+
+          <!-- Incidents récents -->
+          <section class="flex flex-col rounded-xl bg-surface-container-lowest p-space-lg shadow-sm" aria-labelledby="recent-title">
+            <div class="flex items-center justify-between pb-space-md">
+              <div class="flex items-center gap-2">
+                <h3 id="recent-title" class="font-headline-md text-headline-md font-bold text-on-surface">Incidents récents</h3>
+                @if ((kpis()?.openIncidents ?? 0) > 0) {
+                  <span class="rounded-full bg-error-container px-2 py-0.5 font-label-sm text-label-sm font-bold text-error">{{ kpis()?.openIncidents }} actif(s)</span>
+                }
+              </div>
+              <a routerLink="/incidents" [queryParams]="incidentsQuery()" class="flex items-center gap-1 font-label-sm text-label-sm font-bold text-primary hover:underline">
+                Voir tout <span class="material-symbols-outlined text-[14px]">arrow_forward</span>
+              </a>
+            </div>
+
+            <!-- Répartition par priorité (barre empilée) + temps moyen de résolution -->
+            @if (priorityBars().length > 0 && (o.incidents?.total ?? 0) > 0) {
+              <div class="mb-space-md flex h-2 overflow-hidden rounded-full bg-surface-container" aria-hidden="true">
+                @for (b of priorityBars(); track b.key) {
+                  <div class="h-full {{ priorityClass(b.key) }}" [style.width.%]="(b.value / (o.incidents?.total || 1)) * 100"></div>
+                }
+              </div>
+              <div class="mb-space-md flex flex-wrap gap-space-xs">
+                @for (b of priorityBars(); track b.key) {
+                  <a routerLink="/incidents" [queryParams]="incidentsQuery({ priority: b.key })" [attr.data-testid]="'priority-' + b.key"
+                    class="rounded-full bg-surface-container-low px-2 py-0.5 font-label-sm text-label-sm text-on-surface hover:bg-surface-container">
+                    {{ b.label }} <strong>{{ b.value }}</strong>
+                  </a>
+                }
+              </div>
+            }
+
+            @if (o.incidents === null) {
+              <p class="font-body-sm text-body-sm text-secondary">—</p>
+            } @else if (recent().length === 0) {
+              <p class="font-body-sm text-body-sm text-secondary" data-testid="recent-empty">Aucun incident sur la période.</p>
+            } @else {
+              <ul class="flex flex-col gap-space-sm">
+                @for (i of recent(); track i.id) {
+                  @let tone = incidentTone(i.priority);
+                  <li>
+                    <a [routerLink]="['/incidents', i.id]" data-testid="recent-incident"
+                      class="flex flex-col gap-2 rounded-xl p-space-md transition-colors {{ tone.card }}">
+                      <div class="flex items-start justify-between gap-space-sm">
+                        <div class="flex items-center gap-2">
+                          <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg {{ tone.icon }}">
+                            <span class="material-symbols-outlined text-[16px]">{{ tone.symbol }}</span>
+                          </span>
+                          <span class="flex flex-col">
+                            <span class="font-label-md text-label-md font-bold leading-snug text-on-surface">{{ fmt.type(i.type) }}</span>
+                            <span class="font-mono-telemetry text-mono-telemetry text-secondary">#{{ i.id }}{{ i.sensorId ? ' • capteur ' + i.sensorId : '' }} • {{ zoneName(i.zoneId) }}</span>
+                          </span>
+                        </div>
+                        <span class="shrink-0 font-label-sm text-label-sm font-bold {{ tone.time }}">{{ time(i.createdAt) }}</span>
+                      </div>
+                      <div class="flex items-center justify-between font-label-sm text-label-sm text-secondary">
+                        @if (i.assignee) {
+                          <span class="flex items-center gap-1.5">
+                            <span class="flex h-5 w-5 items-center justify-center rounded-full bg-primary text-[10px] font-bold text-on-primary">{{ fmt.initials(i.assignee) }}</span>
+                            Affecté à <strong>{{ i.assignee }}</strong>
+                          </span>
+                        } @else {
+                          <span>{{ statusLabels[i.status] || i.status }} • non affecté</span>
+                        }
+                        <span class="shrink-0 rounded-full px-2 py-0.5 font-label-sm text-label-sm font-semibold {{ priorityClass(i.priority) }}">{{ severityLabels[i.priority] || i.priority }}</span>
+                      </div>
+                    </a>
+                  </li>
+                }
+              </ul>
+            }
+
+            <a routerLink="/incidents" [queryParams]="incidentsQuery({ status: 'resolved' })" data-testid="kpi-mttr"
+              class="mt-space-md flex items-center justify-between rounded-xl bg-surface-container-low/60 px-space-md py-space-sm font-label-sm text-label-sm text-secondary hover:bg-surface-container-low">
+              <span class="flex items-center gap-1.5"><span class="material-symbols-outlined text-[16px] text-primary">timer</span> Temps moyen de résolution</span>
+              <span><strong class="font-mono-telemetry text-on-surface">{{ fmt.duration(kpis()?.meanResolutionSeconds) }}</strong> • {{ fmt.count(o.incidents?.resolved) }}/{{ fmt.count(o.incidents?.total) }} résolus</span>
+            </a>
+          </section>
+
+          <!-- Santé des services (état réel des sources lues par dashboard-service) -->
+          <section class="flex flex-1 flex-col rounded-xl bg-surface-container-lowest p-space-lg shadow-sm" aria-labelledby="sources-title" data-testid="sources">
+            <div class="mb-space-xs flex items-center justify-between pb-space-sm">
+              <div class="flex items-center gap-2">
+                <h3 id="sources-title" class="font-headline-md text-headline-md font-bold text-on-surface">Santé des services</h3>
+                <span class="h-2 w-2 rounded-full {{ allSourcesUp() ? 'bg-tertiary' : 'bg-amber-500' }}"></span>
+              </div>
+              <span class="font-mono-telemetry text-label-sm text-secondary">{{ sourcesUp() }}/{{ sourceList().length }} en ligne</span>
+            </div>
+            <ul class="flex flex-col gap-2">
+              @for (s of sourceList(); track s.key) {
+                <li class="flex items-center justify-between gap-2 rounded-lg bg-surface-container-low/50 p-space-sm" [attr.data-source]="s.key">
+                  <div class="flex items-center gap-2.5">
+                    <span class="flex h-8 w-8 items-center justify-center rounded-lg {{ s.up ? 'bg-primary-fixed text-primary' : 'bg-error-container text-error' }}">
+                      <span class="material-symbols-outlined text-[18px]">{{ s.icon }}</span>
+                    </span>
+                    <span class="flex flex-col">
+                      <span class="font-label-md text-label-md font-bold leading-tight text-on-surface">{{ s.label }}</span>
+                      <span class="font-label-sm text-label-sm text-secondary">{{ s.up ? s.detail : (s.message || 'indisponible') }}</span>
+                    </span>
+                  </div>
+                  @if (s.up) {
+                    <span class="inline-flex shrink-0 items-center gap-1 rounded-full bg-tertiary-fixed/30 px-2 py-0.5 font-label-sm text-label-sm font-semibold text-tertiary">
+                      <span class="h-1.5 w-1.5 rounded-full bg-tertiary"></span> En ligne
+                    </span>
+                  } @else {
+                    <span class="inline-flex shrink-0 items-center gap-1 rounded-full bg-error-container px-2 py-0.5 font-label-sm text-label-sm font-semibold text-on-error-container">
+                      <span class="h-1.5 w-1.5 rounded-full bg-error"></span> Indisponible
+                    </span>
+                  }
+                </li>
+              }
+            </ul>
+          </section>
+        </div>
+      </div>
+
       <!-- ===== Etat des zones ===== -->
       <section>
         <h2 class="mb-space-md font-headline-md text-headline-md font-bold text-on-surface">État des zones</h2>
         <app-zone-cards [zones]="zones()" (select)="openZone($event)" />
       </section>
 
-      <!-- ===== Graphiques ===== -->
-      <div class="grid grid-cols-1 gap-space-xl lg:grid-cols-12">
+      <!-- ===== Rangée du bas ===== -->
+      <div class="grid grid-cols-1 gap-space-xl lg:grid-cols-3">
 
-        <!-- Série temporelle -->
-        <section class="flex flex-col rounded-xl bg-surface-container-lowest p-space-lg shadow-sm lg:col-span-8" aria-labelledby="series-title">
-          <div class="mb-space-md flex flex-wrap items-center justify-between gap-space-sm">
-            <div>
-              <h3 id="series-title" class="font-headline-md text-headline-md font-bold text-on-surface">Évolution des mesures</h3>
-              <p class="font-label-sm text-label-sm text-secondary">
-                Moyenne et étendue min–max par tranche de
-                @if (series(); as s) { {{ fmt.duration(s.stepSeconds) }} } @else { — }
-                • {{ filters().zoneId === null ? 'toutes zones' : 'zone sélectionnée' }}
-              </p>
-            </div>
-            <div class="inline-flex rounded-lg bg-surface-container p-0.5 font-label-sm text-label-sm font-semibold text-secondary" role="radiogroup" aria-label="Mesure">
-              @for (t of seriesTypes; track t.key) {
-                <button type="button" role="radio" [attr.aria-checked]="seriesType() === t.key" (click)="setSeriesType(t.key)"
-                  class="rounded-md px-2.5 py-1 {{ seriesType() === t.key ? 'bg-surface-container-lowest text-on-surface shadow-sm' : 'hover:text-on-surface' }}">
-                  {{ t.label }}
-                </button>
-              }
-            </div>
+        <!-- Débit et pression -->
+        <section class="flex flex-col justify-between rounded-xl bg-surface-container-lowest p-space-lg shadow-sm" aria-labelledby="series-title">
+          <div class="mb-space-md">
+            <h3 id="series-title" class="font-headline-md text-headline-md font-bold text-on-surface">Évolution du débit &amp; pression</h3>
+            <p class="font-label-sm text-label-sm text-secondary">
+              Moyennes par tranche de
+              @if (chartRange(); as r) { {{ fmt.duration(r.step) }} } @else { — }
+              • {{ filters().zoneId === null ? 'toutes zones' : zoneName(filters().zoneId!) }}
+            </p>
           </div>
           @if (seriesError()) {
-            <p class="font-body-sm text-body-sm text-error" data-testid="series-error">Série indisponible (télémétrie).</p>
+            <p class="font-body-sm text-body-sm text-error" data-testid="series-error">Séries indisponibles (télémétrie).</p>
           } @else if (chart(); as c) {
-            @if (c.dots.length === 0) {
+            @if (!c.flowLine && !c.pressureLine) {
               <p class="py-space-xl text-center font-body-sm text-body-sm text-secondary" data-testid="series-empty">Aucune mesure sur la période.</p>
             } @else {
-              <svg [attr.viewBox]="'0 0 ' + chartW + ' ' + chartH" class="h-48 w-full overflow-visible" role="img"
-                [attr.aria-label]="'Évolution ' + seriesUnit() + ', minimum ' + c.min + ', maximum ' + c.max">
-                @for (tick of c.yTicks; track $index) {
-                  <line x1="40" [attr.x2]="chartW - 12" [attr.y1]="tick.y" [attr.y2]="tick.y" stroke="currentColor" class="text-outline-variant/40" stroke-width="1" />
-                  <text x="34" [attr.y]="tick.y + 4" text-anchor="end" class="fill-secondary font-mono-telemetry text-[10px]">{{ tick.label }}</text>
-                }
-                <path [attr.d]="c.band" class="fill-primary/15" stroke="none" />
-                <path [attr.d]="c.line" fill="none" class="stroke-primary" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
-                @for (d of c.dots; track d.point.t) {
-                  <circle [attr.cx]="d.x" [attr.cy]="d.y" r="6" class="fill-transparent hover:fill-primary/30">
-                    <title>{{ dateTime(d.point.t) }} : moyenne {{ d.point.avg.toFixed(2) }} {{ seriesUnit() }} (min {{ d.point.min.toFixed(2) }}, max {{ d.point.max.toFixed(2) }}, {{ d.point.count }} mesures)</title>
-                  </circle>
-                }
-              </svg>
-              <div class="flex justify-between pt-space-xs font-mono-telemetry text-mono-telemetry text-secondary">
-                <span>{{ dateTime(series()!.from) }}</span>
-                <span>{{ seriesUnit() }}</span>
-                <span>{{ dateTime(series()!.to) }}</span>
+              <div class="relative flex h-44 w-full items-end">
+                <svg [attr.viewBox]="'0 0 ' + dualW + ' ' + dualH" preserveAspectRatio="none" class="h-full w-full overflow-visible" role="img"
+                  [attr.aria-label]="'Débit maximum ' + fmt.num(c.flowMax) + ' mètres cubes par heure, pression entre ' + fmt.num(c.pressureMin) + ' et ' + fmt.num(c.pressureMax) + ' bar'">
+                  <defs>
+                    <linearGradient id="flowGrad" x1="0" x2="0" y1="0" y2="1">
+                      <stop offset="0%" stop-color="#006194" stop-opacity="0.25"></stop>
+                      <stop offset="100%" stop-color="#006194" stop-opacity="0"></stop>
+                    </linearGradient>
+                  </defs>
+                  <line stroke="#eff4ff" stroke-width="1" x1="0" [attr.x2]="dualW" y1="30" y2="30" vector-effect="non-scaling-stroke"></line>
+                  <line stroke="#eff4ff" stroke-width="1" x1="0" [attr.x2]="dualW" y1="70" y2="70" vector-effect="non-scaling-stroke"></line>
+                  <line stroke="#eff4ff" stroke-width="1" x1="0" [attr.x2]="dualW" y1="110" y2="110" vector-effect="non-scaling-stroke"></line>
+                  @if (c.flowLine) {
+                    <path [attr.d]="c.flowArea" fill="url(#flowGrad)"></path>
+                    <path [attr.d]="c.flowLine" fill="none" stroke="#006194" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" vector-effect="non-scaling-stroke"></path>
+                  }
+                  @if (c.pressureLine) {
+                    <path [attr.d]="c.pressureLine" fill="none" stroke="#00855b" stroke-dasharray="3,3" stroke-linecap="round" stroke-width="2" vector-effect="non-scaling-stroke"></path>
+                  }
+                </svg>
+              </div>
+              <div class="flex flex-wrap items-center justify-between gap-2 pt-space-md font-mono-telemetry text-mono-telemetry text-secondary">
+                <span class="flex items-center gap-1.5"><span class="h-2.5 w-2.5 rounded bg-primary"></span> Débit (max {{ fmt.num(c.flowMax, 0) }} m³/h)</span>
+                <span class="flex items-center gap-1.5"><span class="h-2.5 w-2.5 rounded bg-tertiary"></span> Pression ({{ fmt.num(c.pressureMin) }}–{{ fmt.num(c.pressureMax) }} bar)</span>
+                @if (chartRange(); as r) { <span>{{ dateTime(r.from) }} → {{ time(r.to) }}</span> }
               </div>
             }
           }
         </section>
 
-        <!-- Incidents récents -->
-        <section class="flex flex-col rounded-xl bg-surface-container-lowest p-space-lg shadow-sm lg:col-span-4" aria-labelledby="recent-title">
-          <div class="mb-space-sm flex items-center justify-between">
-            <h3 id="recent-title" class="font-headline-md text-headline-md font-bold text-on-surface">Incidents récents</h3>
-            <a routerLink="/incidents" [queryParams]="incidentsQuery()" class="flex items-center gap-1 font-label-sm text-label-sm font-bold text-primary hover:underline">
-              Voir tout <span class="material-symbols-outlined text-[14px]">arrow_forward</span>
-            </a>
-          </div>
-          @if (o.incidents === null) {
-            <p class="font-body-sm text-body-sm text-secondary">—</p>
-          } @else if (recent().length === 0) {
-            <p class="font-body-sm text-body-sm text-secondary" data-testid="recent-empty">Aucun incident sur la période.</p>
-          } @else {
-            <ul class="flex flex-col gap-space-sm">
-              @for (i of recent(); track i.id) {
-                <li>
-                  <a [routerLink]="['/incidents', i.id]" data-testid="recent-incident"
-                    class="flex flex-col gap-1 rounded-xl bg-surface-container-low/70 p-space-md transition-colors hover:bg-surface-container-low">
-                    <div class="flex items-start justify-between gap-space-sm">
-                      <span class="font-label-md text-label-md font-bold text-on-surface">#{{ i.id }} • {{ fmt.type(i.type) }}</span>
-                      <span class="shrink-0 rounded-full px-2 py-0.5 font-label-sm text-label-sm font-semibold {{ priorityClass(i.priority) }}">{{ severityLabels[i.priority] || i.priority }}</span>
-                    </div>
-                    <div class="flex items-center justify-between font-label-sm text-label-sm text-secondary">
-                      <span>{{ zoneName(i.zoneId) }} • {{ statusLabels[i.status] || i.status }} • {{ i.assignee || 'non affecté' }}</span>
-                      <span class="font-mono-telemetry">{{ dateTime(i.createdAt) }}</span>
-                    </div>
-                  </a>
-                </li>
-              }
-            </ul>
-          }
-        </section>
-      </div>
-
-      <div class="grid grid-cols-1 gap-space-xl lg:grid-cols-3">
-        <!-- Incidents par priorité et par état -->
-        <section class="rounded-xl bg-surface-container-lowest p-space-lg shadow-sm" aria-labelledby="prio-title">
-          <h3 id="prio-title" class="font-headline-md text-headline-md font-bold text-on-surface">Incidents par priorité</h3>
-          <p class="mb-space-md font-label-sm text-label-sm text-secondary">Créés sur la période</p>
-          @if (o.incidents === null) { <p class="text-secondary">—</p> }
-          <ul class="flex flex-col gap-space-sm">
-            @for (b of priorityBars(); track b.key) {
-              <li>
-                <a routerLink="/incidents" [queryParams]="incidentsQuery({ priority: b.key })" class="group flex flex-col gap-1" [attr.data-testid]="'priority-' + b.key">
-                  <div class="flex justify-between font-label-sm text-label-sm"><span class="font-semibold text-on-surface group-hover:underline">{{ b.label }}</span><span class="font-mono-telemetry text-secondary">{{ b.value }}</span></div>
-                  <div class="h-2 overflow-hidden rounded-full bg-surface-container"><div class="h-full rounded-full bg-primary" [style.width.%]="b.percent"></div></div>
-                </a>
-              </li>
+        <!-- Répartition des anomalies (donut) -->
+        <section class="flex flex-col justify-between rounded-xl bg-surface-container-lowest p-space-lg shadow-sm" aria-labelledby="types-title">
+          <div class="mb-space-md flex items-start justify-between gap-2">
+            <div>
+              <h3 id="types-title" class="font-headline-md text-headline-md font-bold text-on-surface">Répartition des anomalies</h3>
+              <p class="font-label-sm text-label-sm text-secondary">Moteur de règles • période choisie</p>
+            </div>
+            @if ((kpis()?.openAnomalies ?? 0) > 0) {
+              <span class="shrink-0 rounded-full bg-secondary-container px-2 py-0.5 font-label-sm text-label-sm font-bold text-on-secondary-container">{{ kpis()?.openAnomalies }} ouverte(s)</span>
             }
-          </ul>
+          </div>
+          @if (o.anomalies === null) {
+            <p class="text-secondary">—</p>
+          } @else if (anomalyDonut().slices.length === 0) {
+            <p class="my-auto py-space-lg text-center font-body-sm text-body-sm text-secondary">Aucune anomalie sur la période.</p>
+          } @else {
+            @let d = anomalyDonut();
+            <div class="my-auto flex items-center justify-around gap-space-md">
+              <div class="relative flex h-32 w-32 shrink-0 items-center justify-center">
+                <svg class="h-32 w-32 -rotate-90" viewBox="0 0 100 100" aria-hidden="true">
+                  <circle cx="50" cy="50" fill="none" r="38" stroke="#eff4ff" stroke-width="12"></circle>
+                  @for (s of d.slices; track s.key) {
+                    <circle cx="50" cy="50" fill="none" r="38" [attr.stroke]="s.color" [attr.stroke-dasharray]="s.dash" [attr.stroke-dashoffset]="s.offset" stroke-width="12"></circle>
+                  }
+                </svg>
+                <div class="absolute flex flex-col items-center justify-center">
+                  <span class="font-display-md text-display-md font-bold leading-none text-on-surface" data-testid="donut-total">{{ d.total }}</span>
+                  <span class="text-[10px] font-label-sm uppercase text-secondary">Total</span>
+                </div>
+              </div>
+              <ul class="flex min-w-0 flex-col gap-1.5 font-label-sm text-label-sm">
+                @for (s of d.slices; track s.key) {
+                  <li>
+                    <a routerLink="/alerts" [queryParams]="alertsQuery({ type: s.key })" [attr.data-testid]="'type-' + s.key" class="group flex items-center gap-2">
+                      <span class="h-3 w-3 shrink-0 rounded" [style.background]="s.color"></span>
+                      <span class="font-semibold text-on-surface group-hover:underline">{{ s.label }}</span>
+                      <span class="ml-auto pl-2 font-mono-telemetry text-secondary">{{ s.value }} ({{ s.percent }}%)</span>
+                    </a>
+                  </li>
+                }
+              </ul>
+            </div>
+          }
+          <a routerLink="/thresholds" class="mt-space-md flex w-full items-center justify-center gap-1 rounded-xl bg-surface-container-low py-2 font-label-sm text-label-sm font-semibold text-primary transition-colors hover:bg-surface-container">
+            Configurer les seuils d'alerte <span class="material-symbols-outlined text-[16px]">tune</span>
+          </a>
+        </section>
+
+        <!-- Activité par jour -->
+        <section class="flex flex-col rounded-xl bg-surface-container-lowest p-space-lg shadow-sm" aria-labelledby="days-title">
+          <h3 id="days-title" class="font-headline-md text-headline-md font-bold text-on-surface">Activité par jour</h3>
+          <p class="mb-space-md font-label-sm text-label-sm text-secondary">Incidents et anomalies créés (jours UTC)</p>
+          @if (days().length === 0) {
+            <p class="my-auto py-space-lg text-center font-body-sm text-body-sm text-secondary">Aucun événement sur la période.</p>
+          } @else {
+            <div class="flex h-40 items-end gap-space-sm" data-testid="days">
+              @for (d of days(); track d.day) {
+                <div class="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1">
+                  <div class="flex h-full w-full items-end justify-center gap-0.5">
+                    <div class="w-1/3 max-w-4 rounded-t bg-error" [style.height.%]="(d.incidents / dayMax()) * 100" [attr.title]="d.incidents + ' incident(s)'"></div>
+                    <div class="w-1/3 max-w-4 rounded-t bg-amber-500" [style.height.%]="(d.anomalies / dayMax()) * 100" [attr.title]="d.anomalies + ' anomalie(s)'"></div>
+                  </div>
+                  <span class="font-mono-telemetry text-[10px] text-secondary">{{ dayLabel(d.day) }}</span>
+                </div>
+              }
+            </div>
+            <div class="mt-space-md flex items-center gap-space-md font-label-sm text-label-sm text-secondary">
+              <span class="flex items-center gap-1.5"><span class="h-2.5 w-2.5 rounded bg-error"></span> Incidents {{ fmt.count(o.incidents?.total) }}</span>
+              <span class="flex items-center gap-1.5"><span class="h-2.5 w-2.5 rounded bg-amber-500"></span> Anomalies {{ fmt.count(o.anomalies?.total) }}</span>
+            </div>
+          }
           @if (statusBars().length > 0) {
-            <p class="mb-space-xs mt-space-lg font-label-sm text-label-sm font-semibold uppercase tracking-wider text-secondary">Par état</p>
+            <p class="mb-space-xs mt-space-lg font-label-sm text-label-sm font-semibold uppercase tracking-wider text-secondary">Incidents par état</p>
             <div class="flex flex-wrap gap-space-xs">
               @for (b of statusBars(); track b.key) {
                 <span class="rounded-full bg-surface-container-low px-2 py-0.5 font-label-sm text-label-sm text-on-surface">{{ b.label }} <strong>{{ b.value }}</strong></span>
               }
             </div>
-          }
-        </section>
-
-        <!-- Anomalies par type -->
-        <section class="rounded-xl bg-surface-container-lowest p-space-lg shadow-sm" aria-labelledby="types-title">
-          <h3 id="types-title" class="font-headline-md text-headline-md font-bold text-on-surface">Anomalies par type</h3>
-          <p class="mb-space-md font-label-sm text-label-sm text-secondary">Détectées sur la période</p>
-          @if (o.anomalies === null) {
-            <p class="text-secondary">—</p>
-          } @else if (typeBars().length === 0) {
-            <p class="font-body-sm text-body-sm text-secondary">Aucune anomalie sur la période.</p>
-          }
-          <ul class="flex flex-col gap-space-sm">
-            @for (b of typeBars(); track b.key) {
-              <li>
-                <a routerLink="/alerts" [queryParams]="alertsQuery({ type: b.key })" class="group flex flex-col gap-1" [attr.data-testid]="'type-' + b.key">
-                  <div class="flex justify-between font-label-sm text-label-sm"><span class="font-semibold text-on-surface group-hover:underline">{{ b.label }}</span><span class="font-mono-telemetry text-secondary">{{ b.value }}</span></div>
-                  <div class="h-2 overflow-hidden rounded-full bg-surface-container"><div class="h-full rounded-full bg-primary" [style.width.%]="b.percent"></div></div>
-                </a>
-              </li>
-            }
-          </ul>
-          <a routerLink="/thresholds" class="mt-space-lg flex w-full items-center justify-center gap-1 rounded-xl bg-surface-container-low py-2 font-label-sm text-label-sm font-semibold text-primary transition-colors hover:bg-surface-container">
-            Seuils par zone <span class="material-symbols-outlined text-[16px]">tune</span>
-          </a>
-        </section>
-
-        <!-- Par jour -->
-        <section class="rounded-xl bg-surface-container-lowest p-space-lg shadow-sm" aria-labelledby="days-title">
-          <h3 id="days-title" class="font-headline-md text-headline-md font-bold text-on-surface">Activité par jour</h3>
-          <p class="mb-space-md font-label-sm text-label-sm text-secondary">Jours UTC de la période</p>
-          @if (days().length === 0) {
-            <p class="font-body-sm text-body-sm text-secondary">Aucun événement sur la période.</p>
-          } @else {
-            <table class="w-full font-label-sm text-label-sm" data-testid="days">
-              <thead>
-                <tr class="text-left text-secondary"><th class="pb-1 font-semibold">Jour</th><th class="pb-1 font-semibold">Incidents</th><th class="pb-1 font-semibold">Anomalies</th></tr>
-              </thead>
-              <tbody>
-                @for (d of days(); track d.day) {
-                  <tr>
-                    <td class="py-1 font-mono-telemetry text-secondary">{{ dayLabel(d.day) }}</td>
-                    <td class="py-1 pr-space-sm">
-                      <div class="flex items-center gap-1"><div class="h-2 rounded-full bg-error" [style.width.%]="(d.incidents / dayMax()) * 70"></div><span class="text-on-surface">{{ d.incidents }}</span></div>
-                    </td>
-                    <td class="py-1">
-                      <div class="flex items-center gap-1"><div class="h-2 rounded-full bg-amber-500" [style.width.%]="(d.anomalies / dayMax()) * 70"></div><span class="text-on-surface">{{ d.anomalies }}</span></div>
-                    </td>
-                  </tr>
-                }
-              </tbody>
-            </table>
           }
         </section>
       </div>

@@ -152,3 +152,212 @@ export function dayBars(
   }
   return [...map.values()].sort((a, b) => a.day.localeCompare(b.day));
 }
+
+/* ===== Mise en forme « maquette » : mini-courbes, double courbe, donut, carte du réseau ===== */
+
+export interface Sparkline {
+  line: string;
+  area: string;
+}
+
+/**
+ * Mini-courbe (moyennes d'une série) dans une boîte w x h. Moins de deux points : rien à tracer (null).
+ */
+export function sparkline(
+  points: SeriesPoint[] | null | undefined,
+  w = 80,
+  h = 28,
+): Sparkline | null {
+  if (!points || points.length < 2) return null;
+  const values = points.map((p) => p.avg);
+  let lo = Math.min(...values);
+  let hi = Math.max(...values);
+  if (hi === lo) {
+    hi += 1;
+    lo -= 1;
+  }
+  const r = (n: number) => Math.round(n * 10) / 10;
+  const step = w / (points.length - 1);
+  const coords = values.map((v, i) => [r(i * step), r(3 + (1 - (v - lo) / (hi - lo)) * (h - 6))]);
+  const line = coords.map(([x, y], i) => `${i === 0 ? 'M' : 'L'}${x},${y}`).join(' ');
+  return { line, area: `${line} L${w},${h} L0,${h} Z` };
+}
+
+export const DUAL_W = 340;
+export const DUAL_H = 140;
+
+export interface DualChart {
+  flowLine: string;
+  flowArea: string;
+  pressureLine: string;
+  flowMax: number | null;
+  pressureMin: number | null;
+  pressureMax: number | null;
+  /** Dernier point du débit (pastille). */
+  last: { x: number; y: number } | null;
+}
+
+/**
+ * Débit (aire) et pression (pointillés) sur le même cadre, chacun à sa propre échelle verticale.
+ * Les abscisses suivent le temps (from..to).
+ */
+export function dualChart(
+  flow: SeriesPoint[] | null | undefined,
+  pressure: SeriesPoint[] | null | undefined,
+  from: string,
+  to: string,
+): DualChart {
+  const t0 = Date.parse(from);
+  const t1 = Math.max(Date.parse(to), t0 + 1);
+  const r = (n: number) => Math.round(n * 10) / 10;
+  const x = (t: string) => r(((Date.parse(t) - t0) / (t1 - t0)) * DUAL_W);
+  const scale = (pts: SeriesPoint[], top: number, bottom: number) => {
+    let lo = Math.min(...pts.map((p) => p.avg));
+    let hi = Math.max(...pts.map((p) => p.avg));
+    if (hi === lo) {
+      hi += 1;
+      lo -= 1;
+    }
+    return (v: number) => r(top + (1 - (v - lo) / (hi - lo)) * (bottom - top));
+  };
+  const path = (pts: SeriesPoint[], y: (v: number) => number) =>
+    pts.map((p, i) => `${i === 0 ? 'M' : 'L'}${x(p.t)},${y(p.avg)}`).join(' ');
+
+  let flowLine = '';
+  let flowArea = '';
+  let last: DualChart['last'] = null;
+  if (flow && flow.length > 0) {
+    const y = scale(flow, 20, 120);
+    flowLine = path(flow, y);
+    flowArea = `${flowLine} L${x(flow[flow.length - 1].t)},${DUAL_H} L${x(flow[0].t)},${DUAL_H} Z`;
+    const l = flow[flow.length - 1];
+    last = { x: x(l.t), y: y(l.avg) };
+  }
+  let pressureLine = '';
+  if (pressure && pressure.length > 0) {
+    pressureLine = path(pressure, scale(pressure, 60, 130));
+  }
+  const avgs = (pts: SeriesPoint[] | null | undefined) => (pts ?? []).map((p) => p.avg);
+  const fl = avgs(flow);
+  const pr = avgs(pressure);
+  return {
+    flowLine,
+    flowArea,
+    pressureLine,
+    flowMax: fl.length ? Math.max(...fl) : null,
+    pressureMin: pr.length ? Math.min(...pr) : null,
+    pressureMax: pr.length ? Math.max(...pr) : null,
+    last,
+  };
+}
+
+export interface DonutSlice {
+  key: string;
+  label: string;
+  value: number;
+  percent: number;
+  color: string;
+  dash: string;
+  offset: number;
+}
+
+/** Couleurs des types d'anomalie (charte : erreur, ambre, primaire, secondaire). */
+export const TYPE_COLORS: Record<string, string> = {
+  LEAK_SUSPECTED: '#ba1a1a',
+  SENSOR_SILENT: '#f59e0b',
+  LOW_LEVEL: '#006194',
+  PUMP_FAULT: '#565e74',
+};
+const EXTRA_COLORS = ['#00855b', '#7c5800', '#4a6a8a', '#8b4a62'];
+
+/** Circonférence du donut (rayon 38 dans un viewBox 100 x 100). */
+export const DONUT_C = Math.round(2 * Math.PI * 38 * 10) / 10;
+
+/** Parts d'un donut SVG (stroke-dasharray), triées par valeur décroissante. */
+export function donut(
+  counts: Record<string, number> | null | undefined,
+  labels: Record<string, string>,
+): { total: number; slices: DonutSlice[] } {
+  const entries = Object.entries(counts ?? {})
+    .filter(([, v]) => v > 0)
+    .sort((a, b) => b[1] - a[1]);
+  const total = entries.reduce((s, [, v]) => s + v, 0);
+  let acc = 0;
+  let extra = 0;
+  const slices = entries.map(([key, value]) => {
+    const len = Math.round((value / total) * DONUT_C * 10) / 10;
+    const slice: DonutSlice = {
+      key,
+      label: labels[key] ?? key,
+      value,
+      percent: Math.round((value / total) * 100),
+      color: TYPE_COLORS[key] ?? EXTRA_COLORS[extra++ % EXTRA_COLORS.length],
+      dash: `${len} ${DONUT_C}`,
+      offset: -Math.round(acc * 10) / 10,
+    };
+    acc += len;
+    return slice;
+  });
+  return { total, slices };
+}
+
+export const MAP_W = 900;
+export const MAP_H = 440;
+
+export interface MapNode<Z> {
+  zone: Z;
+  x: number;
+  y: number;
+  /** Position en % de la carte (pour les étiquettes HTML posées sur le SVG). */
+  left: number;
+  top: number;
+}
+
+/**
+ * Schéma du réseau : un nœud central (le réseau) et une zone par nœud, répartis sur une ellipse (repère MAP_W x MAP_H,
+ * étiré à la taille de la carte).
+ * Les positions ne dépendent que du nombre de zones (aucune coordonnée géographique n'existe dans les données).
+ */
+export function networkLayout<Z>(zones: Z[]): {
+  hub: { x: number; y: number };
+  nodes: MapNode<Z>[];
+} {
+  // Le schéma occupe les deux tiers gauches : la bulle d'état est posée à droite.
+  const hub = { x: 330, y: MAP_H / 2 };
+  const rx = 250;
+  const ry = 150;
+  const n = zones.length;
+  const nodes = zones.map((zone, i) => {
+    // Une seule zone : à gauche du centre ; sinon, répartition régulière en partant du haut à gauche.
+    const angle = n === 1 ? Math.PI : Math.PI + (i * 2 * Math.PI) / n - Math.PI / 4;
+    const x = Math.round(hub.x + rx * Math.cos(angle));
+    const y = Math.round(hub.y + ry * Math.sin(angle));
+    return {
+      zone,
+      x,
+      y,
+      left: Math.round((x / MAP_W) * 1000) / 10,
+      top: Math.round((y / MAP_H) * 1000) / 10,
+    };
+  });
+  return { hub, nodes };
+}
+
+/** Moyenne des valeurs connues (null si aucune). */
+export function mean(values: (number | null | undefined)[]): number | null {
+  const known = values.filter((v): v is number => v !== null && v !== undefined);
+  return known.length ? known.reduce((s, v) => s + v, 0) / known.length : null;
+}
+
+/** Somme des valeurs connues (null si aucune). */
+export function sum(values: (number | null | undefined)[]): number | null {
+  const known = values.filter((v): v is number => v !== null && v !== undefined);
+  return known.length ? known.reduce((s, v) => s + v, 0) : null;
+}
+
+/** Initiales d'un nom d'utilisateur (« y.mansouri » → « YM »). */
+export function initials(name: string | null | undefined): string {
+  if (!name) return '?';
+  const parts = name.split(/[\s._-]+/).filter(Boolean);
+  return (parts.length > 1 ? parts[0][0] + parts[1][0] : name.slice(0, 2)).toUpperCase();
+}

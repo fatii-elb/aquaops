@@ -182,10 +182,19 @@ describe('Dashboard', () => {
     expect(q(el, 'type-PUMP_FAULT')?.getAttribute('href')).toBe('/alerts?type=PUMP_FAULT');
     expect(q(el, 'kpi-incidents')?.getAttribute('href')).toBe('/incidents?status=active');
     expect(el.querySelector('svg[role="img"]')).not.toBeNull();
+    // Style de la maquette, alimenté par les vraies données
+    expect(el.textContent).toContain('Bonjour sup');
+    expect(q(el, 'kpi-pressure')?.textContent).toContain('2,1');
+    expect(q(el, 'kpi-flow')?.textContent).toContain('40');
+    expect(q(el, 'donut-total')?.textContent).toContain('4');
+    expect(el.querySelectorAll('[data-zone]').length).toBe(2);
+    expect(q(el, 'map-focus')?.textContent).toContain('Nord • Critique');
+    expect(el.querySelectorAll('[data-source]').length).toBe(4);
     // Aucune donnée statique de l'ancienne maquette
     expect(el.textContent).not.toContain('Données simulées');
     expect(el.textContent).not.toContain('Ciel dégagé');
     expect(el.textContent).not.toContain('Qualité eau');
+    expect(el.textContent).not.toContain('Kafka');
     fixture.destroy();
   });
 
@@ -224,6 +233,8 @@ describe('Dashboard', () => {
     expect(q(el, 'partial')?.textContent).toContain('incidents');
     expect(q(el, 'kpi-incidents')?.textContent).toContain('—');
     expect(q(el, 'kpi-mttr')?.textContent).toContain('—');
+    expect(q(el, 'sources')?.textContent).toContain('Indisponible');
+    expect(q(el, 'sources')?.textContent).toContain('HTTP 503');
     fixture.destroy();
   });
 
