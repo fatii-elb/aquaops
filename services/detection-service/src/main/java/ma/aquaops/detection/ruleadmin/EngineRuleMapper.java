@@ -139,8 +139,9 @@ final class EngineRuleMapper {
                     null,
                     c.aggregate() == null ? "AVG" : c.aggregate().toUpperCase(Locale.ROOT),
                     clampToInt(window, 1),
-                    1,
-                    UNIT_BY_QUANTITY.get(quantity)));
+                    c.minimumSamples() == null ? 1 : c.minimumSamples(),
+                    UNIT_BY_QUANTITY.get(quantity),
+                    c.persistenceSeconds() == null ? null : clampToInt(c.persistenceSeconds(), 0)));
         }
         return result;
     }
@@ -160,6 +161,7 @@ final class EngineRuleMapper {
         for (DetectionRuleCondition c : p.conditions()) {
             if (c.metric() == null || !METRICS.contains(c.metric())
                     || c.effectiveWindowSeconds() < 1 || c.effectiveMinimumSamples() < 1
+                    || c.effectivePersistenceSeconds() < 0
                     || !AGGREGATIONS.contains(c.effectiveAggregation())) {
                 return false;
             }

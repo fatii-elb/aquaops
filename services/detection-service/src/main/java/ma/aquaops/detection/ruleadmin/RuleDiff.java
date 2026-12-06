@@ -58,6 +58,8 @@ public final class RuleDiff {
             put(m, p + "value", c.value());
             put(m, p + "aggregate", c.aggregate());
             put(m, p + "windowSeconds", c.windowSeconds());
+            put(m, p + "persistenceSeconds", c.persistenceSeconds());
+            put(m, p + "minimumSamples", c.minimumSamples());
         }
         return m;
     }

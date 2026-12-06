@@ -253,6 +253,17 @@ components:
         value: { type: number }
         aggregate: { type: string, enum: [AVG, MIN, MAX, LAST] }
         windowSeconds: { type: integer, minimum: 1 }
+        persistenceSeconds:
+          type: integer
+          minimum: 0
+          nullable: true
+          description: Duree pendant laquelle cette condition doit rester vraie (facultatif, propre a la condition).
+        minimumSamples:
+          type: integer
+          minimum: 1
+          maximum: 1000
+          nullable: true
+          description: Nombre minimal de mesures dans la fenetre (facultatif, 1 par defaut).
     RuleView:
       type: object
       properties:

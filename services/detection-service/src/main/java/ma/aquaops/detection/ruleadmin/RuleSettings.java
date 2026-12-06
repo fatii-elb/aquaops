@@ -35,8 +35,17 @@ public record RuleSettings(
      * @param value      seuil (pente maximale pour VARIATION, ecarts-types pour BASELINE_DEVIATION)
      * @param aggregate  AVG, MIN, MAX ou LAST (AVG par defaut)
      * @param windowSeconds fenetre propre a la condition (facultative sauf MULTI_CRITERIA)
+     * @param persistenceSeconds duree pendant laquelle cette condition doit rester vraie avant de compter (facultatif,
+     *                           comme la persistance par condition du moteur ; nul : aucune)
+     * @param minimumSamples nombre minimal de mesures dans la fenetre pour evaluer la condition (facultatif, 1 par defaut)
      */
-    public record Condition(String quantity, String comparator, Double value, String aggregate, Long windowSeconds) {
+    public record Condition(String quantity, String comparator, Double value, String aggregate, Long windowSeconds,
+                            Long persistenceSeconds, Integer minimumSamples) {
+
+        /** Condition sans persistance ni minimum de mesures propres (forme historique du contrat C1). */
+        public Condition(String quantity, String comparator, Double value, String aggregate, Long windowSeconds) {
+            this(quantity, comparator, value, aggregate, windowSeconds, null, null);
+        }
     }
 
     public List<Condition> conditionsOrEmpty() {

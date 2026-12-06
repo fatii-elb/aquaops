@@ -24,6 +24,8 @@ public class RuleValidator {
     static final Set<String> OPERATORS = Set.of("AND", "OR");
     static final Set<String> ASSET_STATES = Set.of("FAULT", "NORMAL");
     static final int MAX_CONDITIONS = 6;
+    /** Plafond du nombre minimal de mesures exige dans la fenetre d'une condition. */
+    static final int MAX_MINIMUM_SAMPLES = 1000;
     /** Plafond de l'ecart a la ligne de base, en ecarts-types. */
     static final double MAX_DEVIATIONS = 20.0;
 
@@ -229,6 +231,11 @@ public class RuleValidator {
             } else {
                 duration(errors, p + "windowSeconds", c.windowSeconds(), 1);
             }
+            duration(errors, p + "persistenceSeconds", c.persistenceSeconds(), 0);
+            if (c.minimumSamples() != null && (c.minimumSamples() < 1 || c.minimumSamples() > MAX_MINIMUM_SAMPLES)) {
+                errors.add(new FieldError(p + "minimumSamples",
+                        "Le nombre minimal de mesures doit etre compris entre 1 et " + MAX_MINIMUM_SAMPLES + "."));
+            }
         }
     }
 
@@ -244,7 +251,15 @@ public class RuleValidator {
                 floor = Math.max(floor, bounds.get(c.quantity()).minDurationSeconds);
             }
         }
-        if (s.persistenceSeconds() < floor) {
+        // La persistance propre a une condition compte aussi : c'est ainsi que le moteur exprime la fuite probable
+        // (pression basse pendant N secondes, persistance de la regle nulle).
+        long effective = s.persistenceSeconds();
+        for (RuleSettings.Condition c : conditions) {
+            if (c != null && c.persistenceSeconds() != null) {
+                effective = Math.max(effective, c.persistenceSeconds());
+            }
+        }
+        if (effective < floor) {
             errors.add(new FieldError("settings.persistenceSeconds",
                     "La persistance doit etre d'au moins " + floor + " s (borne de surete)."));
         }
