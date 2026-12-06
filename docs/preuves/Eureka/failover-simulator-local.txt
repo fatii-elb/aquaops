@@ -1,0 +1,17 @@
+Environment: local Windows 11 workstation, Java 21.0.12.1, jars built from b44bde4 (branch feature/SCRUM-56-eureka-all-routes, origin/main ff44170 + Eureka routes)
+Processes: eureka-server :18761, gateway :18081 (profile eureka, route /api/simulator/** -> lb://simulator), simulator :18086
+Stop = kill -9 (no deregistration, like a killed pod); start = same jar again.
+Eureka failover test, 2026-12-06T15:32:14Z
+registry http://localhost:18761/eureka  gateway http://localhost:18081/api/simulator/scenarios  app SIMULATOR
+criteria: old instances gone <= 45s; routing back <= 180s
+before: UP instances [simulator:192.168.56.1:18086]  gateway HTTP 200
+stop: kill -9 $(cat /c/Users/elbou/AppData/Local/Temp/claude/89a089956bd6e7b9/da21d963-7689-4482-8a2b-78865c1e651c/scratchpad/eureka-run/sim.pid)
+  +2.6s gateway HTTP 500
+  +29.5s gateway HTTP 503
+old instance(s) left the registry after 29.5s (criterion <= 45s)
+gateway first non-2xx after 2.6s
+start: bash /c/Users/elbou/AppData/Local/Temp/claude/89a089956bd6e7b9/da21d963-7689-4482-8a2b-78865c1e651c/scratchpad/eureka-run/start-sim.sh
+  +21.1s UP again: [simulator:192.168.56.1:18086]
+  +24.6s gateway HTTP 200
+registered again after 21.1s; gateway routes again (2xx) after 24.6s
+RESULT: PASS
