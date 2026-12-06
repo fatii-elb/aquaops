@@ -27,6 +27,12 @@ public class RuleBootstrap implements ApplicationRunner {
 
     private static final Logger log = LoggerFactory.getLogger(RuleBootstrap.class);
     private static final String REASON = "Valeurs initiales reprises de la configuration existante";
+    private static final String REASON_ALIGN = "Alignement sur la regle effectivement evaluee par le moteur";
+
+    /** Fenetre d'evaluation de chaque condition dans le moteur (DetectionRuleBootstrap) : 30 s, non modifiable. */
+    static final long ENGINE_WINDOW_SECONDS = 30L;
+    /** La fuite exige au moins deux mesures de pression dans la fenetre (DetectionRuleBootstrap). */
+    static final int ENGINE_LEAK_MIN_PRESSURE_SAMPLES = 2;
 
     private final RuleBoundsRepository bounds;
     private final RuleAdminService service;
@@ -101,6 +107,8 @@ public class RuleBootstrap implements ApplicationRunner {
             try {
                 if (service.seed(s, REASON)) {
                     log.info("Modele de regle cree : {}", s.code());
+                } else if (service.alignUntouchedTemplate(s, REASON_ALIGN)) {
+                    log.info("Modele de regle realigne sur le moteur : {}", s.code());
                 }
             } catch (RuntimeException e) {
                 log.warn("Modele {} non cree : {}", s.code(), e.toString());
@@ -122,15 +130,24 @@ public class RuleBootstrap implements ApplicationRunner {
         }
     }
 
-    /** Les quatre regles correspondant au comportement actuel du moteur. {@code zoneId} nul : modeles par defaut. */
+    /**
+     * Les quatre regles correspondant a ce que le moteur evalue reellement (DetectionRuleBootstrap) : une fois
+     * recopiee par EngineRuleSync, une modification de valeur ne change rien d'autre dans la regle du moteur.
+     * {@code zoneId} nul : modeles par defaut.
+     *
+     * <p>Seul ecart connu : la persistance du niveau bas vaut 1 s ici et 0 dans le moteur, car la borne de surete
+     * de l'API (rule_bounds) impose au moins 1 s a une regle de seuil. SeedAlignmentTests le consigne.
+     */
     static List<RuleSnapshot> templates(ZoneThresholds t, Integer zoneId) {
-        long leakWindow = t.leakDurationSeconds();
+        // Fuite : la pression doit rester basse leakDurationSeconds (persistance PROPRE a cette condition, sur les
+        // dernieres mesures) puis le debit doit etre eleve ; la persistance de la regle elle-meme est nulle.
         RuleSettings leak = new RuleSettings("AND", List.of(
-                new RuleSettings.Condition("PRESSURE", "LT", t.leakMinPressure(), "MAX", leakWindow),
-                new RuleSettings.Condition("FLOW", "GT", t.leakMaxFlow(), "LAST", leakWindow)),
-                leakWindow, leakWindow, null, null, null, null, null);
+                new RuleSettings.Condition("PRESSURE", "LT", t.leakMinPressure(), "LAST", ENGINE_WINDOW_SECONDS,
+                        t.leakDurationSeconds(), ENGINE_LEAK_MIN_PRESSURE_SAMPLES),
+                new RuleSettings.Condition("FLOW", "GT", t.leakMaxFlow(), "LAST", ENGINE_WINDOW_SECONDS)),
+                ENGINE_WINDOW_SECONDS, 0L, null, null, null, null, null);
         RuleSettings level = new RuleSettings(null, List.of(
-                new RuleSettings.Condition("LEVEL", "LT", t.tankMinLevel(), "LAST", null)),
+                new RuleSettings.Condition("LEVEL", "LT", t.tankMinLevel(), "LAST", ENGINE_WINDOW_SECONDS)),
                 null, 1L, null, null, null, null, null);
         RuleSettings silence = new RuleSettings(null, null, null, null, null, null, null, t.silenceThresholdSeconds(), null);
         RuleSettings pump = new RuleSettings(null, null, null, 0L, null, null, null, null, "FAULT");
@@ -138,13 +155,13 @@ public class RuleBootstrap implements ApplicationRunner {
                 new RuleSnapshot(LEAK, "Fuite probable",
                         "Baisse persistante de la pression ET debit anormalement eleve dans la meme zone.",
                         RuleType.MULTI_CRITERIA, zoneId, "CRITICAL", true, leak),
-                new RuleSnapshot(LOW_LEVEL, "Niveau de reservoir bas",
+                new RuleSnapshot(LOW_LEVEL, "Niveau bas",
                         "Niveau du reservoir sous le seuil minimal.",
                         RuleType.THRESHOLD, zoneId, "LOW", true, level),
                 new RuleSnapshot(SILENCE, "Capteur silencieux",
                         "Aucune mesure recue d'un capteur depuis la duree indiquee.",
                         RuleType.SILENCE, zoneId, "MEDIUM", true, silence),
-                new RuleSnapshot(PUMP, "Pompe en defaut",
+                new RuleSnapshot(PUMP, "D\u00e9faut de pompe",
                         "La pompe signale l'etat FAULT.",
                         RuleType.ASSET_STATE, zoneId, "HIGH", true, pump));
     }

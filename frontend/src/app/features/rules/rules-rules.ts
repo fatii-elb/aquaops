@@ -152,6 +152,8 @@ const CONDITION_FIELD_LABELS: Record<string, string> = {
   value: 'valeur',
   aggregate: 'agrégat',
   windowSeconds: 'fenêtre (s)',
+  persistenceSeconds: 'persistance (s)',
+  minimumSamples: 'mesures minimales',
 };
 
 /** Libellé lisible d'un chemin de champ renvoyé par le serveur, par exemple settings.conditions[1].value. */
@@ -180,7 +182,9 @@ export function describeCondition(c: RuleCondition): string {
   const q = c.quantity ? QUANTITY_LABELS[c.quantity] : '?';
   const cmp = c.comparator ? COMPARATOR_LABELS[c.comparator] : '?';
   const win = c.windowSeconds != null ? ` sur ${c.windowSeconds} s` : '';
-  return `${agg} de ${q} ${cmp} ${c.value ?? '?'}${win}`;
+  const hold = c.persistenceSeconds ? ` pendant ${c.persistenceSeconds} s` : '';
+  const samples = c.minimumSamples && c.minimumSamples > 1 ? ` (au moins ${c.minimumSamples} mesures)` : '';
+  return `${agg} de ${q} ${cmp} ${c.value ?? '?'}${win}${hold}${samples}`;
 }
 
 /* ----------------------- différences avant / après ----------------------- */
@@ -209,6 +213,8 @@ function flatten(name: string, description: string, severity: string, enabled: b
     put(p + 'value', c.value);
     put(p + 'aggregate', c.aggregate);
     put(p + 'windowSeconds', c.windowSeconds);
+    put(p + 'persistenceSeconds', c.persistenceSeconds);
+    put(p + 'minimumSamples', c.minimumSamples);
   });
   return m;
 }

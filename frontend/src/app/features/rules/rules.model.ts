@@ -14,6 +14,10 @@ export interface RuleCondition {
   value: number | null;
   aggregate: Aggregate | null;
   windowSeconds: number | null;
+  /** Persistance propre à la condition (facultative) : conservée telle quelle à l'enregistrement. */
+  persistenceSeconds?: number | null;
+  /** Nombre minimal de mesures dans la fenêtre (facultatif). */
+  minimumSamples?: number | null;
 }
 
 export interface RuleSettings {

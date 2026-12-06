@@ -38,9 +38,15 @@ d'en creer un doublon pour le meme type d'anomalie.
 ## Limites connues
 
 - **Seules les regles modifiees par une personne sont recopiees** (`updated_by` different de `system`). Les regles creees
-  a l'amorcage gardent la formulation du moteur : celle de l'API est legerement differente (par exemple la pression
-  de la fuite est agregee en `MAX` sur la fenetre) et la recopier changerait la detection sans que personne l'ait demande.
-  Restaurer une version depuis l'API compte comme une modification.
+  a l'amorcage gardent celles du moteur. Les modeles de l'API sont **alignes** sur la regle que le moteur evalue
+  (fenetre de 30 s par condition, pression en `LAST` avec persistance propre a la condition et 2 mesures minimales,
+  persistance de la regle nulle pour la fuite) : modifier une valeur dans l'ecran ne change donc rien d'autre dans la
+  regle du moteur. Au demarrage, un modele cree par une ancienne version et jamais modifie est realigne (nouvelle
+  version, auteur `system`, donc sans recopie). Restaurer une version depuis l'API compte comme une modification.
+  `SeedAlignmentTests` compare les deux amorcages et echoue au moindre ecart.
+- **Ecart connu** : la persistance du niveau bas vaut 1 s dans l'API et 0 dans le moteur, car la borne de surete
+  `rule_bounds` impose au moins 1 s a une regle de seuil. Les surcharges de zone deja creees a l'amorcage par une
+  ancienne version gardent leur ancienne forme (elles ne sont pas realignees).
 - Une regle hors des bornes du moteur (hysteresis > 50 %, quorum hors 1 a 100, agregat inconnu...) n'est **pas**
   recopiee : `DetectionRuleCache` la refuserait et garderait les anciennes regles pour toutes les zones.
 - Les seuils personnalises d'une zone (`ThresholdService`, FR-13) remplacent toujours la valeur de la regle **par defaut**.

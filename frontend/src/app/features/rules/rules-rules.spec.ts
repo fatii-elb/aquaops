@@ -1,5 +1,5 @@
 import { RuleSettings, RuleView } from './rules.model';
-import { diffDraft, displayValue, fieldLabel, rightsFor, toDraft, toSettings, validateDraft } from './rules-rules';
+import { describeCondition, diffDraft, displayValue, fieldLabel, rightsFor, toDraft, toSettings, validateDraft } from './rules-rules';
 
 const settings = (over: Partial<RuleSettings> = {}): RuleSettings => ({
   operator: 'AND',
@@ -106,5 +106,14 @@ describe('rules-rules', () => {
       expect(r.canEdit).toBe(false);
       expect(r.canOverride).toBe(true);
     });
+  });
+
+  it('conserve et décrit la persistance et les mesures minimales propres à une condition', () => {
+    const c = { quantity: 'PRESSURE' as const, comparator: 'LT' as const, value: 2, aggregate: 'LAST' as const, windowSeconds: 30, persistenceSeconds: 10, minimumSamples: 2 };
+    const r = rule({ settings: settings({ conditions: [c, { ...c, quantity: 'FLOW' as const, comparator: 'GT' as const, persistenceSeconds: null, minimumSamples: null }] }) });
+    expect(toSettings(r.type, toDraft(r)).conditions?.[0]).toEqual(c);
+    expect(describeCondition(c)).toContain('pendant 10 s');
+    expect(describeCondition(c)).toContain('au moins 2 mesures');
+    expect(describeCondition({ ...c, persistenceSeconds: null, minimumSamples: null })).not.toContain('pendant');
   });
 });

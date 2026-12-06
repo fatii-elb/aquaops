@@ -236,6 +236,30 @@ public class RuleAdminService {
         return true;
     }
 
+    /**
+     * Realigne sur {@code wanted} une regle creee a l'amorcage que personne n'a modifiee depuis (version 1, auteur
+     * « system »). Une regle deja modifiee par une personne, ou deja identique, n'est jamais touchee. Cree une
+     * nouvelle version (l'historique n'est pas reecrit) ; la regle reste « system » : elle n'est donc pas recopiee
+     * vers le moteur, qui garde la sienne.
+     *
+     * @return vrai si la regle a ete realignee
+     */
+    @Transactional
+    public boolean alignUntouchedTemplate(RuleSnapshot wanted, String reason) {
+        DetectionRule rule = rules.findByCodeAndScopeKey(wanted.code(), DetectionRule.scopeKeyOf(wanted.zoneId()))
+                .orElse(null);
+        if (rule == null || rule.revision != 1 || !"system".equals(rule.updatedBy)) {
+            return false;
+        }
+        RuleSnapshot before = snapshot(rule);
+        if (RuleDiff.diff(before, wanted).isEmpty()) {
+            return false;
+        }
+        failIfInvalid(wanted);
+        apply(rule, before, wanted, "UPDATE", null, reason, Actor.system(), "RULE_UPDATED");
+        return true;
+    }
+
     @Transactional(readOnly = true)
     public DetectionRule findTemplate(String code) {
         return rules.findByCodeAndScopeKey(code, DetectionRule.DEFAULT_SCOPE).orElse(null);
