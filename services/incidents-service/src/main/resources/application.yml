@@ -45,3 +45,8 @@ eureka:
     # Dans Kubernetes chaque pod a sa propre adresse IP : on s'inscrit par IP, avec un identifiant unique par pod.
     prefer-ip-address: true
     instance-id: ${spring.application.name}:${spring.cloud.client.ip-address}:${server.port}
+    # Comme les autres services : une instance arrêtée sans désinscription (pod tué)
+    # sort du registre en moins de 45 s (bail de 15 s + éviction toutes les 5 s),
+    # au lieu de 90 s par défaut (carte TECH Eureka, NFR-05).
+    lease-renewal-interval-in-seconds: 5
+    lease-expiration-duration-in-seconds: 15
