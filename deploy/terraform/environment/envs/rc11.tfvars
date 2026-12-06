@@ -65,13 +65,15 @@ infrastructure_enabled = true
 # CRITICAL) and imported into k3s: see README, "Image Eureka".
 eureka_image = "localhost/aquaops/eureka-server:b496543"
 
-# The 7 services, images built from this commit of main, scanned and imported
-# into k3s (README, "Images des services"). Since ff44170 every service has
-# the Eureka client (EUREKA_ENABLED / EUREKA_URL from the ConfigMap), so the
+# The 7 services: images of this commit of main (ff44170, Images run
+# 47665270313: built, Trivy-blocked, published to GHCR with the full SHA tag),
+# imported into k3s by deploy/k3s/import-images.sh, which tags them
+# localhost/aquaops/<service>:<full SHA>. Since ff44170 every service has the
+# Eureka client (EUREKA_ENABLED / EUREKA_URL from the ConfigMap), so the
 # gateway reaches all of them through Eureka (lb://). The route list and the
 # image tag go together: images older than the Eureka clients (01434e2: assets
 # only) need gateway_eureka_routes = ["assets"].
-# RC-11 starts with: deploy/k3s/import-images.sh ff44170 (README, § 4).
+# RC-11 starts with: deploy/k3s/import-images.sh <this SHA> (README, § 4).
 services_enabled      = true
-services_image_tag    = "ff44170"
+services_image_tag    = "ff441705fd1812451de0a7949a4d5fd01d23ec5e"
 gateway_eureka_routes = ["telemetry", "assets", "detection", "incidents", "notifications", "simulator"]
