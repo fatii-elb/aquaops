@@ -1,4 +1,4 @@
-import { Observable } from 'rxjs';
+import { Observable, of } from 'rxjs';
 import { Incident, ZoneInfo } from '../incidents/incident.model';
 import { Intervention } from '../interventions/intervention.model';
 
@@ -14,6 +14,14 @@ export abstract class ReportsDataSource {
   abstract interventions(): Observable<Intervention[] | null>;
   /** Les zones, pour afficher leur nom ; liste vide si l'API ne répond pas. */
   abstract zones(): Observable<ZoneInfo[]>;
+  /** Temps moyen de résolution calculé par le serveur sur la période (secondes) ; null s'il n'est pas disponible. */
+  meanResolutionSeconds(_from: string | null, _to: string | null): Observable<number | null> {
+    return of(null);
+  }
+  /** Nombre d'anomalies ouvertes en ce moment ; null si le service de détection ne répond pas. */
+  openAnomalies(): Observable<number | null> {
+    return of(null);
+  }
 }
 
 /**

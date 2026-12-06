@@ -9,6 +9,7 @@ Règle de versionnement rédigée par E6 · version 0, à relire par l'équipe.
 | `sensor-readings` | `sensor-readings.v1.json` | E1 (télémétrie) | E3 (détection), stockage télémétrie | brouillon v1 |
 | `anomaly-detected` | `anomaly-detected.v1.json` | E3 (détection) | E4 (incidents), E6 (notifications) | brouillon v1 |
 | `incident-events` | `incident-events.v1.json` | E4 (incidents) | E6 (notifications), audit | brouillon v1 |
+| `rule-events` | `rule-events.v1.json` | E2 (gestion des règles, detection-service) | audit (assets-service) | brouillon v1 |
 
 ## 2. Format commun
 
@@ -59,3 +60,14 @@ En cas de doute, c'est un changement cassant.
 
 - **Brouillon** : le contrat peut encore changer sans règle particulière.
 - **Gelé** : les trois contrats v1 sont publiés et relus pour le mercredi 21 octobre 2026, et gelés à la fin du Sprint 1. À partir de là, tout changement suit la section 3.
+
+## 8. Métadonnées d'anomalie liées aux règles
+
+Le contrat `anomaly-detected.v1.json` accepte les champs optionnels `ruleId`,
+`ruleVersion` et `evidence`. Ils relient une anomalie à la version de règle et
+aux mesures qui ont justifié la détection. Leur ajout est compatible avec v1 ;
+les consommateurs doivent continuer à ignorer les champs inconnus.
+
+Le brouillon du format de règle déclarative et du schéma de stockage se trouve
+dans `contracts/detection/rule.v1.schema.json` et
+`contracts/detection/detection-rules.sql`.

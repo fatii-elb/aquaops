@@ -1,0 +1,38 @@
+{
+  "ruleId": "c0a80123-4567-489a-8abc-1234567890ab",
+  "version": 1,
+  "name": "Fuite probable",
+  "anomalyType": "LEAK_SUSPECTED",
+  "scope": {
+    "kind": "DEFAULT"
+  },
+  "conditionOperator": "AND",
+  "conditions": [
+    {
+      "metric": "PRESSURE",
+      "operator": "LT",
+      "value": 2.0,
+      "aggregation": "LAST",
+      "windowSeconds": 30,
+      "minimumSamples": 2,
+      "persistenceSeconds": 10,
+      "unit": "bar"
+    },
+    {
+      "metric": "FLOW",
+      "operator": "GT",
+      "value": 40.0,
+      "aggregation": "LAST",
+      "windowSeconds": 30,
+      "minimumSamples": 1,
+      "unit": "m3/h"
+    }
+  ],
+  "persistenceSeconds": 0,
+  "cooldownSeconds": 0,
+  "hysteresisPercent": 0,
+  "minSensors": 1,
+  "maxConditionSkewSeconds": 30,
+  "severity": "CRITICAL",
+  "enabled": true
+}

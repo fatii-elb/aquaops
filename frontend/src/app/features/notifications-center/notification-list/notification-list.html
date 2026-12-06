@@ -1,0 +1,49 @@
+<div role="list" aria-label="Notifications" (keydown)="onKey($event)" class="flex flex-col">
+  @for (group of groups(); track group.key) {
+    <section role="listitem" [attr.aria-label]="group.label" [attr.data-group]="group.key">
+      <h3 class="sticky top-0 z-10 flex items-center justify-between bg-surface-container-lowest/95 px-space-lg py-space-xs font-label-sm text-label-sm font-bold uppercase tracking-wider text-secondary backdrop-blur">
+        {{ group.label }}
+        <span class="rounded-full bg-surface-container px-space-xs font-label-sm text-label-sm">{{ group.items.length }}</span>
+      </h3>
+      <ul class="flex flex-col gap-space-2xs px-space-xs pb-space-xs">
+        @for (n of group.items; track n.key) {
+          <li class="group relative flex items-stretch rounded-xl transition-colors {{ n.key === selectedKey() ? 'bg-primary-fixed shadow-[inset_3px_0_0_var(--color-primary)]' : n.read ? 'hover:bg-surface-container-low' : 'bg-surface-container-low/60 hover:bg-surface-container-low' }}">
+            <button type="button" data-testid="notification-item" [attr.data-key]="n.key" [attr.data-read]="n.read"
+              [attr.aria-current]="n.key === selectedKey() ? 'true' : null" [attr.aria-label]="label(n)" (click)="selected.emit(n.key)"
+              class="flex min-w-0 flex-1 items-start gap-space-sm rounded-xl px-space-md py-space-sm text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
+              <span class="mt-space-2xs flex h-9 w-9 shrink-0 items-center justify-center rounded-lg {{ tint(n) }}">
+                <span class="material-symbols-outlined text-[20px]" aria-hidden="true">{{ icons[n.category] }}</span>
+              </span>
+              <span class="flex min-w-0 flex-1 flex-col gap-space-2xs">
+                <span class="flex items-start justify-between gap-space-sm">
+                  <span class="truncate font-label-md text-label-md {{ n.read ? 'font-medium text-on-surface-variant' : 'font-bold text-on-surface' }}">{{ n.title }}</span>
+                  @if (!n.read) {
+                    <span class="mt-1 h-2 w-2 shrink-0 rounded-full bg-primary" aria-hidden="true" data-testid="unread-dot"></span>
+                  }
+                </span>
+                <span class="line-clamp-2 font-body-md text-body-md text-on-surface-variant">{{ n.message }}</span>
+                <span class="flex flex-wrap items-center gap-x-space-sm gap-y-space-2xs font-label-sm text-label-sm text-secondary">
+                  @if (n.severity) {
+                    <app-severity-badge [severity]="n.severity" />
+                  }
+                  <span>{{ labels[n.category] }}</span>
+                  @if (n.zoneId !== null) {
+                    <span aria-hidden="true">·</span><span>{{ zoneName()(n.zoneId) }}</span>
+                  }
+                  <span aria-hidden="true">·</span>
+                  <time [attr.title]="exact(n)">{{ when(n) }}</time>
+                </span>
+              </span>
+            </button>
+            <button type="button" data-testid="toggle-read" (click)="toggleRead.emit(n.key)"
+              [attr.aria-label]="n.read ? 'Marquer comme non lue : ' + n.title : 'Marquer comme lue : ' + n.title"
+              [attr.title]="n.read ? 'Marquer comme non lue' : 'Marquer comme lue'"
+              class="my-space-sm mr-space-sm flex h-8 w-8 shrink-0 items-center justify-center self-start rounded-lg text-on-surface-variant opacity-0 transition-opacity hover:bg-surface-container-high hover:text-primary focus-visible:opacity-100 group-hover:opacity-100">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">{{ n.read ? 'mark_email_unread' : 'mark_email_read' }}</span>
+            </button>
+          </li>
+        }
+      </ul>
+    </section>
+  }
+</div>

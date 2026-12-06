@@ -67,7 +67,7 @@ services:
 
   # ---------------------------------------------------------------------------
   # Kafka : transporte les evenements entre services
-  # (sensor-readings, anomaly-detected, incident-events).
+  # (sensor-readings, anomaly-detected, incident-events, rule-events).
   # ---------------------------------------------------------------------------
   kafka:
     image: apache/kafka:4.3.1
@@ -129,7 +129,7 @@ services:
     entrypoint: ["/bin/sh", "-c"]
     command:
       - |
-        for t in sensor-readings anomaly-detected incident-events; do
+        for t in sensor-readings anomaly-detected incident-events rule-events; do
           /opt/kafka/bin/kafka-topics.sh --create --if-not-exists --topic "$$t" \
             --partitions 1 --replication-factor 1 --bootstrap-server localhost:9092
         done

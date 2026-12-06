@@ -12,6 +12,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.IntToDoubleFunction;
 
@@ -177,6 +178,11 @@ public class LeakRule implements Rule {
         );
 
         return List.of(anomaly);
+    }
+
+    @Override
+    public Set<String> anomalyTypes() {
+        return Set.of("LEAK_SUSPECTED");
     }
 
     // ETAPE 6 : Confirmer le retour a la normale

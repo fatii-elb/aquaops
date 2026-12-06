@@ -13,12 +13,15 @@
     "zoneId": { "type": "integer", "description": "Zone concernée." },
     "sensorId": { "type": "integer", "description": "Capteur à l'origine de l'anomalie, si applicable." },
     "dedupKey": { "type": "string", "description": "Clé de déduplication d'une anomalie persistante (FR-14), par exemple type:zoneId:sensorId." },
+    "ruleId": { "type": "string", "format": "uuid", "description": "Identifiant optionnel de la règle ayant produit l'anomalie." },
+    "ruleVersion": { "type": "integer", "minimum": 1, "description": "Version immuable de la règle ayant produit l'anomalie." },
     "severity": { "enum": ["LOW", "MEDIUM", "HIGH", "CRITICAL"], "description": "Gravité proposée. Le calcul de la priorité d'un incident reste à valider avec l'encadrant : champ optionnel." },
     "measuredAt": { "type": "string", "format": "date-time", "description": "Horodatage de la mesure qui a déclenché l'anomalie (sert à mesurer la latence NFR-02)." },
     "detectedAt": { "type": "string", "format": "date-time", "description": "Horodatage de la détection, UTC, ISO 8601." },
-    "details": { "type": "object", "description": "Informations libres : valeurs, seuils franchis." }
+    "details": { "type": "object", "description": "Informations libres : valeurs, seuils franchis." },
+    "evidence": { "type": "object", "description": "Mesures et conditions ayant justifié la détection." }
   },
   "examples": [
-    { "eventVersion": "1", "anomalyId": "7b0f2a3e-4c1d-4e6a-9d52-1f3c8a9b0e11", "type": "LEAK_SUSPECTED", "zoneId": 3, "sensorId": 12, "dedupKey": "LEAK_SUSPECTED:3:12", "severity": "CRITICAL", "measuredAt": "2026-10-12T21:30:00Z", "detectedAt": "2026-10-12T21:30:04Z", "details": { "pressureBar": 1.1, "flowM3h": 48.0 } }
+    { "eventVersion": "1", "anomalyId": "7b0f2a3e-4c1d-4e6a-9d52-1f3c8a9b0e11", "type": "LEAK_SUSPECTED", "zoneId": 3, "sensorId": 12, "dedupKey": "LEAK_SUSPECTED:3:12", "ruleId": "c0a80123-4567-489a-8abc-1234567890ab", "ruleVersion": 1, "severity": "CRITICAL", "measuredAt": "2026-10-12T21:30:00Z", "detectedAt": "2026-10-12T21:30:04Z", "details": { "pressureBar": 1.1, "flowM3h": 48.0 }, "evidence": { "pressure": 1.1, "flow": 48.0 } }
   ]
 }

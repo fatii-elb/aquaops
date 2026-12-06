@@ -7,6 +7,7 @@ import ma.aquaops.incidents.kafka.AnomalyDetectedEvent;
 import ma.aquaops.incidents.kafka.IncidentEventPublisher;
 import ma.aquaops.incidents.state.IncidentStateMachine;
 import ma.aquaops.incidents.state.IncidentStatus;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import org.slf4j.Logger;
@@ -163,5 +164,51 @@ public class IncidentService {
             case IN_PROGRESS, RESOLVED -> IncidentAction.STATUS_CHANGED;
             case OPEN -> throw new IllegalStateException("OPEN n'est pas une destination de transition");
         };
+    }
+
+    /** T-13 : page demandee + nombre total d'incidents apres filtres. */
+    public record IncidentPage(List<Incident> items, long total) {
+    }
+
+    private static final int MAX_PAGE_SIZE = 200;
+
+    /**
+     * T-13 : liste filtree, triee puis paginee. Sans size, tout est renvoye.
+     * Tri par defaut : createdAt decroissant ; a egalite, l'id le plus recent d'abord.
+     */
+    @Transactional(readOnly = true)
+    public IncidentPage search(IncidentFilter filter, String sort, String dir, Integer page, Integer size) {
+        Comparator<Incident> order = switch (sort == null || sort.isBlank() ? "createdAt" : sort) {
+            case "createdAt" -> Comparator.comparing(Incident::getCreatedAt);
+            case "updatedAt" -> Comparator.comparing(Incident::getUpdatedAt);
+            case "priority" -> Comparator.comparing(Incident::getPriority);
+            case "status" -> Comparator.comparing(Incident::getStatus);
+            default -> throw new IllegalArgumentException(
+                    "tri inconnu : " + sort + " (createdAt, updatedAt, priority, status)");
+        };
+        if (dir != null && !dir.isBlank() && !"asc".equalsIgnoreCase(dir) && !"desc".equalsIgnoreCase(dir)) {
+            throw new IllegalArgumentException("dir doit valoir asc ou desc");
+        }
+        if (!"asc".equalsIgnoreCase(dir)) {
+            order = order.reversed();
+        }
+        List<Incident> all = repository.findAll().stream()
+                .filter(filter::matches)
+                .sorted(order.thenComparing(Incident::getId, Comparator.reverseOrder()))
+                .toList();
+        long total = all.size();
+        if (size == null) {
+            return new IncidentPage(all, total);
+        }
+        if (size < 1 || size > MAX_PAGE_SIZE) {
+            throw new IllegalArgumentException("size doit etre entre 1 et " + MAX_PAGE_SIZE);
+        }
+        int p = page == null ? 0 : page;
+        if (p < 0) {
+            throw new IllegalArgumentException("page doit etre >= 0");
+        }
+        int fromIndex = (int) Math.min((long) p * size, total);
+        int toIndex = (int) Math.min(fromIndex + (long) size, total);
+        return new IncidentPage(all.subList(fromIndex, toIndex), total);
     }
 }

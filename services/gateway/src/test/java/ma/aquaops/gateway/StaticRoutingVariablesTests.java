@@ -18,7 +18,8 @@ import org.springframework.cloud.gateway.route.RouteLocator;
 		"DETECTION_URL=http://detection:8083",
 		"INCIDENTS_URL=http://incidents:8084",
 		"NOTIFICATIONS_URL=http://notifications:8085",
-		"SIMULATOR_URL=http://simulator:8086" })
+		"SIMULATOR_URL=http://simulator:8086",
+		"DASHBOARD_URL=http://dashboard:8087" })
 class StaticRoutingVariablesTests {
 
 	@Autowired
@@ -32,7 +33,8 @@ class StaticRoutingVariablesTests {
 				"detection", "http://detection:8083",
 				"incidents", "http://incidents:8084",
 				"notifications", "http://notifications:8085",
-				"simulator", "http://simulator:8086"));
+				"simulator", "http://simulator:8086",
+				"dashboard", "http://dashboard:8087"));
 	}
 
 }

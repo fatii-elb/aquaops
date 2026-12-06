@@ -1,0 +1,81 @@
+# Deploiement du Dashboard (T-10) : meme principe que detection-service (mise a jour progressive sans interruption,
+# NFR-07). Service sans etat : deux replicas derriere Eureka.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: dashboard-service
+  namespace: aquaops
+  labels:
+    app.kubernetes.io/name: dashboard-service
+    app.kubernetes.io/part-of: aquaops
+spec:
+  replicas: 2
+  revisionHistoryLimit: 5
+  minReadySeconds: 10
+  progressDeadlineSeconds: 300
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: dashboard-service
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: dashboard-service
+        app.kubernetes.io/part-of: aquaops
+    spec:
+      # preStop (20 s) + arret gracieux (20 s) + marge
+      terminationGracePeriodSeconds: 50
+      securityContext:
+        runAsNonRoot: true
+      containers:
+        - name: dashboard-service
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+          # Le tag est fixe par le pipeline (kustomize edit set image). Jamais « latest ».
+          image: ghcr.io/fatii-elb/aquaops/dashboard:REPLACE_WITH_COMMIT_SHA
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8087
+          envFrom:
+            - configMapRef:
+                name: dashboard-service-config
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: "1"
+              memory: 512Mi
+          startupProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: http
+            periodSeconds: 5
+            failureThreshold: 36
+            timeoutSeconds: 3
+          readinessProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: http
+            periodSeconds: 5
+            failureThreshold: 3
+            timeoutSeconds: 3
+          livenessProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: http
+            periodSeconds: 10
+            failureThreshold: 3
+            timeoutSeconds: 3
+          lifecycle:
+            preStop:
+              exec:
+                command: ["sleep", "20"]

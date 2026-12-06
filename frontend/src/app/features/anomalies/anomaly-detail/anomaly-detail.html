@@ -61,6 +61,34 @@
         </div>
       </dl>
 
+      <section aria-label="Règle et preuves" data-testid="detail-rule">
+        <h3 class="mb-space-sm font-label-sm text-label-sm font-bold uppercase tracking-widest text-secondary">Règle et preuves</h3>
+        @if (details(); as d) {
+          <dl class="grid grid-cols-2 gap-x-space-lg gap-y-space-md rounded-xl bg-surface-container-low p-space-lg">
+            <div class="flex flex-col gap-space-2xs">
+              <dt class="font-label-sm text-label-sm text-secondary">Règle</dt>
+              <dd class="break-all font-mono-telemetry text-mono-telemetry text-on-surface" data-testid="detail-rule-id">{{ d.ruleId ?? '—' }}</dd>
+            </div>
+            <div class="flex flex-col gap-space-2xs">
+              <dt class="font-label-sm text-label-sm text-secondary">Version</dt>
+              <dd class="font-label-md text-label-md font-semibold text-on-surface" data-testid="detail-rule-version">{{ d.ruleVersion ?? '—' }}</dd>
+            </div>
+            @for (e of evidence(); track e.key) {
+              <div class="col-span-2 flex items-baseline justify-between gap-space-md" data-testid="detail-evidence">
+                <dt class="font-label-sm text-label-sm text-secondary">{{ e.key }}</dt>
+                <dd class="font-mono-telemetry text-mono-telemetry text-on-surface">{{ e.value }}</dd>
+              </div>
+            } @empty {
+              <div class="col-span-2 font-body-md text-body-md text-on-surface-variant" data-testid="detail-no-evidence">Aucune mesure enregistrée pour cette détection.</div>
+            }
+          </dl>
+        } @else {
+          <p class="rounded-lg bg-surface-container-low px-space-md py-space-md font-body-md text-body-md text-on-surface-variant" data-testid="detail-rule-unavailable">
+            Règle et preuves indisponibles pour le moment.
+          </p>
+        }
+      </section>
+
       <section aria-label="Incident associé">
         <h3 class="mb-space-sm font-label-sm text-label-sm font-bold uppercase tracking-widest text-secondary">Incident associé</h3>
         @if (incident(); as inc) {

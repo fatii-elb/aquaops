@@ -1,0 +1,54 @@
+server:
+  port: ${DASHBOARD_PORT:8087}
+  # Arret gracieux : les requetes en cours se terminent avant l'arret du pod (NFR-05, NFR-07).
+  shutdown: graceful
+spring:
+  application:
+    name: dashboard-service
+  lifecycle:
+    timeout-per-shutdown-phase: ${SHUTDOWN_TIMEOUT:20s}
+  # Ce service n'a pas de base : il lit les autres services (T-10, decision d'architecture).
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${KEYCLOAK_ISSUER_URI:http://localhost:8180/realms/aquaops}
+management:
+  endpoint:
+    health:
+      # /actuator/health/liveness et /actuator/health/readiness : sondes Kubernetes (NFR-05).
+      probes:
+        enabled: true
+  endpoints:
+    web:
+      exposure:
+        include: health,prometheus
+
+# Eureka. Desactive tant que EUREKA_ENABLED n'est pas "true" : sans serveur, le service demarre normalement
+# et joint les autres services par les adresses fixes ci-dessous.
+eureka:
+  client:
+    enabled: ${EUREKA_ENABLED:false}
+    service-url:
+      defaultZone: ${EUREKA_URL:http://localhost:8761/eureka}
+    registry-fetch-interval-seconds: 5
+  instance:
+    prefer-ip-address: true
+    instance-id: ${spring.application.name}:${spring.cloud.client.ip-address}:${server.port}
+    lease-renewal-interval-in-seconds: 5
+    lease-expiration-duration-in-seconds: 15
+
+dashboard:
+  services:
+    # Sans Eureka : adresses fixes. Avec EUREKA_ENABLED=true : nom Eureka du service (http://incidents-service).
+    incidents-url: ${DASHBOARD_INCIDENTS_URL:http://localhost:8084}
+    detection-url: ${DASHBOARD_DETECTION_URL:http://localhost:8083}
+    telemetry-url: ${DASHBOARD_TELEMETRY_URL:http://localhost:8081}
+    assets-url: ${DASHBOARD_ASSETS_URL:http://localhost:8082}
+  # Un capteur sans mesure depuis ce delai est « silencieux ».
+  silence-seconds: ${DASHBOARD_SILENCE_SECONDS:60}
+  # Periode par defaut quand l'ecran n'en donne pas, et periode maximale acceptee.
+  default-period-hours: 24
+  max-period-days: 31
+  connect-timeout-ms: ${DASHBOARD_CONNECT_TIMEOUT_MS:2000}
+  read-timeout-ms: ${DASHBOARD_READ_TIMEOUT_MS:5000}

@@ -13,7 +13,11 @@ import java.time.Instant;
 /** Une mesure historisee (contrat sensor-readings v1). */
 @Entity
 @Table(name = "readings",
-        indexes = @Index(name = "idx_readings_sensor_time", columnList = "sensor_id, measured_at"),
+        indexes = {
+                @Index(name = "idx_readings_sensor_time", columnList = "sensor_id, measured_at"),
+                // T-10 (E3) : series agregees du Dashboard (filtre type + periode, voir stats.ReadingStatsRepository).
+                @Index(name = "idx_readings_type_time", columnList = "type, measured_at")
+        },
         uniqueConstraints = {
                 // NFR-05 : un message Kafka relu apres une reprise ne cree pas une deuxieme ligne (colonnes vides = pas de contrainte).
                 @UniqueConstraint(name = "uk_readings_source",
