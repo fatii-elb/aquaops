@@ -27,7 +27,10 @@ public class SimulatorPublisher {
     private static final Map<ReadingType, String> UNITES = Map.of(
             ReadingType.PRESSURE, "bar",
             ReadingType.FLOW, "m3/h",
-            ReadingType.LEVEL, "m");
+            ReadingType.LEVEL, "m",
+            ReadingType.PH, "pH",
+            ReadingType.TURBIDITY, "NTU",
+            ReadingType.CHLORINE, "mg/L");
 
     private final TelemetryIngestClient telemetry;
     private final ScenarioRegistry scenarios;

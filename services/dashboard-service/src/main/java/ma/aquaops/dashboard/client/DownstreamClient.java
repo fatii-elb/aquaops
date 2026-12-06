@@ -45,6 +45,11 @@ public class DownstreamClient {
                 new ParameterizedTypeReference<List<Downstream.Sensor>>() { });
     }
 
+    public List<Downstream.Tank> tanks(String token) {
+        return get(assets, token, u -> u.path("/api/assets/tanks").build(),
+                new ParameterizedTypeReference<List<Downstream.Tank>>() { });
+    }
+
     public Downstream.IncidentStats incidentStats(DashboardFilter f, String token) {
         return get(incidents, token, u -> u.path("/api/incidents/stats/dashboard")
                         .queryParamIfPresent("zoneId", Optional.ofNullable(f.zoneId()))

@@ -16,7 +16,36 @@ public record DashboardOverview(
         IncidentSection incidents,
         AnomalySection anomalies,
         List<ZoneStatus> zones,
-        Map<String, SourceStatus> sources) {
+        Map<String, SourceStatus> sources,
+        WaterQuality waterQuality,
+        Reservoirs reservoirs) {
+
+    public DashboardOverview(Instant generatedAt, DashboardFilter filters, Kpis kpis, IncidentSection incidents,
+                             AnomalySection anomalies, List<ZoneStatus> zones, Map<String, SourceStatus> sources) {
+        this(generatedAt, filters, kpis, incidents, anomalies, zones, sources, null, null);
+    }
+
+    /**
+     * Qualite de l'eau : moyenne des dernieres mesures PH, TURBIDITY et CHLORINE (null : aucun capteur de ce type).
+     * status : CONFORME (toutes les mesures dans les bornes), NON_CONFORME (au moins une hors bornes, voir
+     * outOfRange). null pour toute la section si aucun capteur de qualite n'a mesure ou si la telemetrie ne repond pas.
+     */
+    public record WaterQuality(Double ph, Double turbidityNtu, Double chlorineMgL, String status,
+                               List<String> outOfRange, Instant measuredAt) {
+    }
+
+    /**
+     * Reservoirs : remplissage = niveau mesure (capteur LEVEL rattache au reservoir) / hauteur utile.
+     * fillPercent : moyenne ponderee par la capacite des reservoirs dont le remplissage est connu.
+     * null pour toute la section si le service des actifs ne repond pas.
+     */
+    public record Reservoirs(int count, Double fillPercent, Double storedM3, Double capacityM3,
+                             List<TankStatus> tanks) {
+    }
+
+    public record TankStatus(long id, String name, long zoneId, Double capacityM3, Double heightM, Double levelM,
+                             Double fillPercent, Double volumeM3, Instant measuredAt) {
+    }
 
     /** Indicateurs du bandeau. Etat courant, sauf meanResolutionSeconds (incidents crees sur la periode). */
     public record Kpis(Long openIncidents, Long criticalIncidents, Long unassignedIncidents,

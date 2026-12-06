@@ -29,7 +29,7 @@ class SimulatorPublisherHttpTests {
     private static final Set<String> ALLOWED_FIELDS = Set.of(
             "eventVersion", "sensorId", "zoneId", "type", "value", "unit", "pumpState", "measuredAt");
     private static final ConcurrentLinkedQueue<ReceivedRequest> RECEIVED = new ConcurrentLinkedQueue<>();
-    private static final CountDownLatch FIRST_CYCLE = new CountDownLatch(7);
+    private static final CountDownLatch FIRST_CYCLE = new CountDownLatch(10);
     private static final HttpServer FAKE_GATEWAY = startFakeGateway();
 
     @Autowired
@@ -53,8 +53,8 @@ class SimulatorPublisherHttpTests {
         assertThat(FIRST_CYCLE.await(20, TimeUnit.SECONDS)).isTrue();
 
         JsonMapper json = JsonMapper.builder().build();
-        var requests = RECEIVED.stream().limit(7).toList();
-        assertThat(requests).hasSize(7);
+        var requests = RECEIVED.stream().limit(10).toList();
+        assertThat(requests).hasSize(10);
         for (ReceivedRequest request : requests) {
             assertThat(request.apiKey()).isEqualTo(API_KEY);
             assertThat(request.contentType()).startsWith("application/json");
@@ -63,7 +63,7 @@ class SimulatorPublisherHttpTests {
             assertThat(measure.keySet()).allMatch(ALLOWED_FIELDS::contains);
             assertThat(measure.get("sensorId")).isInstanceOf(Number.class);
             assertThat(measure.get("zoneId")).isInstanceOf(Number.class);
-            assertThat(measure.get("type")).isIn("PRESSURE", "FLOW", "LEVEL", "PUMP_STATE");
+            assertThat(measure.get("type")).isIn("PRESSURE", "FLOW", "LEVEL", "PUMP_STATE", "PH", "TURBIDITY", "CHLORINE");
             if ("PUMP_STATE".equals(measure.get("type"))) {
                 assertThat(measure.get("pumpState")).isIn("NORMAL", "FAULT");
                 assertThat(measure).doesNotContainKey("value");

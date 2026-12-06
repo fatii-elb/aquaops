@@ -50,6 +50,7 @@ heures, 31 jours au plus (400 au-delà).
 | `GET /api/dashboard/overview` | `zoneId`, `type` (ex. `LEAK_SUSPECTED`), `severity` (`LOW`…`CRITICAL`), `from`, `to` | KPI, statistiques, état des zones, état des sources |
 | `GET /api/dashboard/sensors` | `zoneId` | état (`ACTIF`, `SILENCIEUX`, `INCONNU`) et dernière mesure de chaque capteur |
 | `GET /api/dashboard/series` | `type` (`PRESSURE`, `FLOW`, `LEVEL`), `zoneId`, `sensorId`, `from`, `to`, `points` (1–500, 120 par défaut) | série agrégée |
+| `GET /api/dashboard/weather` | aucun | météo actuelle de la ville (Open-Meteo, sans clé) : température, code WMO, libellé, vent ; cache 10 min, dernière valeur connue (`stale: true`) si Open-Meteo ne répond plus, 503 sinon |
 
 ### Exemple : `GET /api/dashboard/overview?zoneId=3&from=2026-12-04T12:00:00Z&to=2026-12-05T12:00:00Z`
 

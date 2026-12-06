@@ -26,7 +26,7 @@ public class ScenarioRegistry {
     public ScenarioRegistry(Clock clock) {
         this.clock = clock;
         for (ScenarioProfile p : List.of(normal, new LeakProfile(), new PumpFaultProfile(),
-                new SensorSilentProfile(), new LoadPeakProfile())) {
+                new SensorSilentProfile(), new LoadPeakProfile(), new WaterQualityProfile())) {
             profils.put(p.name(), p);
         }
         this.actif = normal;

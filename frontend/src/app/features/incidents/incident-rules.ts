@@ -1,6 +1,13 @@
 import { HistoryAction, Incident, IncidentStatus, Priority } from './incident.model';
 
-export const ALL_STATUSES: IncidentStatus[] = ['OPEN', 'CONFIRMED', 'ASSIGNED', 'IN_PROGRESS', 'RESOLVED', 'CLOSED'];
+export const ALL_STATUSES: IncidentStatus[] = [
+  'OPEN',
+  'CONFIRMED',
+  'ASSIGNED',
+  'IN_PROGRESS',
+  'RESOLVED',
+  'CLOSED',
+];
 
 /** Même table que IncidentStateMachine côté serveur : le serveur reste seul juge, l'écran ne propose que le possible. */
 const TRANSITIONS: Record<IncidentStatus, IncidentStatus[]> = {
@@ -56,6 +63,7 @@ const TYPE_LABEL: Record<string, string> = {
   PUMP_FAULT: 'Défaut de pompe',
   LOW_LEVEL: 'Niveau bas',
   SENSOR_SILENT: 'Capteur silencieux',
+  WATER_QUALITY: "Qualité de l'eau",
 };
 
 const ACTION_LABEL: Record<HistoryAction, string> = {
@@ -121,16 +129,52 @@ export function formatDateTime(iso: string | null): string {
 
 export const PRIORITIES: Priority[] = ['CRITICAL', 'HIGH', 'MEDIUM', 'LOW'];
 
-export const INCIDENT_TYPES = ['LEAK_SUSPECTED', 'PUMP_FAULT', 'LOW_LEVEL', 'SENSOR_SILENT'];
+export const INCIDENT_TYPES = [
+  'LEAK_SUSPECTED',
+  'PUMP_FAULT',
+  'LOW_LEVEL',
+  'SENSOR_SILENT',
+  'WATER_QUALITY',
+];
 
 /** Les six étapes du cycle de vie, dans l'ordre, pour la barre de pipeline. */
-export const STAGES: { status: IncidentStatus; title: string; hint: string; dot: string; bar: string }[] = [
+export const STAGES: {
+  status: IncidentStatus;
+  title: string;
+  hint: string;
+  dot: string;
+  bar: string;
+}[] = [
   { status: 'OPEN', title: '1. Ouvert', hint: 'brut', dot: 'bg-error', bar: 'bg-error' },
-  { status: 'CONFIRMED', title: '2. Confirmé', hint: 'qualifié', dot: 'bg-secondary', bar: 'bg-secondary' },
+  {
+    status: 'CONFIRMED',
+    title: '2. Confirmé',
+    hint: 'qualifié',
+    dot: 'bg-secondary',
+    bar: 'bg-secondary',
+  },
   { status: 'ASSIGNED', title: '3. Affecté', hint: 'équipe', dot: 'bg-primary', bar: 'bg-primary' },
-  { status: 'IN_PROGRESS', title: '4. En cours', hint: 'terrain actif', dot: 'bg-primary', bar: 'bg-primary' },
-  { status: 'RESOLVED', title: '5. Résolu', hint: 'à clore', dot: 'bg-tertiary', bar: 'bg-tertiary' },
-  { status: 'CLOSED', title: '6. Clos', hint: 'archivés', dot: 'bg-outline', bar: 'bg-secondary-container' },
+  {
+    status: 'IN_PROGRESS',
+    title: '4. En cours',
+    hint: 'terrain actif',
+    dot: 'bg-primary',
+    bar: 'bg-primary',
+  },
+  {
+    status: 'RESOLVED',
+    title: '5. Résolu',
+    hint: 'à clore',
+    dot: 'bg-tertiary',
+    bar: 'bg-tertiary',
+  },
+  {
+    status: 'CLOSED',
+    title: '6. Clos',
+    hint: 'archivés',
+    dot: 'bg-outline',
+    bar: 'bg-secondary-container',
+  },
 ];
 
 /** Code lisible d'un incident, ex. INC-2026-089 (année de création + identifiant sur 3 chiffres). */
@@ -182,7 +226,9 @@ export function formatTime(iso: string | null): string {
     return '—';
   }
   const d = new Date(iso);
-  return Number.isNaN(d.getTime()) ? '—' : d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  return Number.isNaN(d.getTime())
+    ? '—'
+    : d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
 }
 
 /** Durée lisible à partir de secondes : « 45 s », « 10 min », « 1 h 15 min ». Tiret si inconnue. */

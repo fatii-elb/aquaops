@@ -14,6 +14,7 @@ export const TYPE_LABELS: Record<string, string> = {
   PUMP_FAULT: 'Pompe en défaut',
   SENSOR_SILENT: 'Capteur silencieux',
   LOW_LEVEL: 'Niveau bas',
+  WATER_QUALITY: "Qualité de l'eau",
 };
 
 export const STATUS_LABELS: Record<string, string> = {
@@ -267,6 +268,7 @@ export const TYPE_COLORS: Record<string, string> = {
   SENSOR_SILENT: '#f59e0b',
   LOW_LEVEL: '#006194',
   PUMP_FAULT: '#565e74',
+  WATER_QUALITY: '#00855b',
 };
 const EXTRA_COLORS = ['#00855b', '#7c5800', '#4a6a8a', '#8b4a62'];
 

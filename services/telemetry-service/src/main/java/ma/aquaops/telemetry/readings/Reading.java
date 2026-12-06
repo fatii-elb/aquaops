@@ -38,7 +38,7 @@ public class Reading {
     @Column(name = "zone_id", nullable = false)
     public Long zoneId;
 
-    /** PRESSURE, FLOW, LEVEL ou PUMP_STATE. */
+    /** PRESSURE, FLOW, LEVEL, PUMP_STATE, PH, TURBIDITY ou CHLORINE. */
     @Column(nullable = false)
     public String type;
 

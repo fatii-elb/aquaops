@@ -57,7 +57,15 @@ describe('indicateurs', () => {
   });
 
   it('répartit les capteurs par type', () => {
-    expect(sensorsByType(snapshot)).toEqual({ PRESSURE: 2, FLOW: 1, LEVEL: 1, PUMP_STATE: 1 });
+    expect(sensorsByType(snapshot)).toEqual({
+      PRESSURE: 2,
+      FLOW: 1,
+      LEVEL: 1,
+      PUMP_STATE: 1,
+      PH: 0,
+      TURBIDITY: 0,
+      CHLORINE: 0,
+    });
   });
 });
 

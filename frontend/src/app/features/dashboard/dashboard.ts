@@ -50,6 +50,7 @@ import {
   Period,
   Series,
   Severity,
+  Weather,
   ZoneState,
   ZoneStatus,
 } from './data/dashboard.model';
@@ -91,6 +92,8 @@ export class Dashboard {
   protected readonly flowSeries = signal<Series | null>(null);
   protected readonly pressureSeries = signal<Series | null>(null);
   protected readonly seriesError = signal(false);
+  /** Météo (null : indisponible). */
+  protected readonly weather = signal<Weather | null>(null);
   /** Message d'erreur réseau du dernier chargement (les données précédentes restent affichées). */
   protected readonly error = signal<string | null>(null);
   protected readonly loading = signal(true);
@@ -172,6 +175,13 @@ export class Dashboard {
     const k = this.kpis();
     return k?.totalSensors ? Math.round(((k.activeSensors ?? 0) / k.totalSensors) * 100) : 0;
   });
+  protected readonly reservoirs = computed(() => this.overview()?.reservoirs ?? null);
+  protected readonly quality = computed(() => this.overview()?.waterQuality ?? null);
+  protected readonly qualityLabels: Record<string, string> = {
+    PH: 'pH',
+    TURBIDITY: 'turbidité',
+    CHLORINE: 'chlore',
+  };
   protected readonly anomalyDonut = computed(() =>
     donut(this.overview()?.anomalies?.byType, TYPE_LABELS),
   );
@@ -228,6 +238,13 @@ export class Dashboard {
     duration: formatDuration,
     type: typeLabel,
     initials,
+    /** Volume : 15,5k m³ au-delà de 10 000, sinon arrondi au m³. */
+    volume: (v: number | null | undefined) =>
+      v === null || v === undefined
+        ? '—'
+        : v >= 10_000
+          ? `${(v / 1000).toLocaleString('fr-FR', { maximumFractionDigits: 1 })}k m³`
+          : `${Math.round(v).toLocaleString('fr-FR')} m³`,
     num: (v: number | null | undefined, digits = 1) =>
       v === null || v === undefined
         ? '—'
@@ -409,8 +426,10 @@ export class Dashboard {
       overview: this.api.overview(filters, now),
       flow: this.api.series('FLOW', filters, now).pipe(catchError(() => of(null))),
       pressure: this.api.series('PRESSURE', filters, now).pipe(catchError(() => of(null))),
+      weather: this.api.weather().pipe(catchError(() => of(null))),
     }).pipe(
-      tap(({ overview, flow, pressure }) => {
+      tap(({ overview, flow, pressure, weather }) => {
+        this.weather.set(weather);
         this.overview.set(overview);
         this.flowSeries.set(flow);
         this.pressureSeries.set(pressure);

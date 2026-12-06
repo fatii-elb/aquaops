@@ -14,7 +14,8 @@ import java.util.Set;
  */
 public class MeasureValidator {
 
-    private static final Set<String> TYPES = Set.of("PRESSURE", "FLOW", "LEVEL", "PUMP_STATE");
+    private static final Set<String> TYPES = Set.of(
+            "PRESSURE", "FLOW", "LEVEL", "PUMP_STATE", "PH", "TURBIDITY", "CHLORINE");
     private static final Set<String> PUMP_STATES = Set.of("NORMAL", "FAULT");
 
     public ValidationResult validate(Map<String, Object> mesure) {
@@ -32,7 +33,7 @@ public class MeasureValidator {
 
         Object type = mesure.get("type");
         if (!(type instanceof String texte) || !TYPES.contains(texte)) {
-            erreurs.add("type invalide (PRESSURE, FLOW, LEVEL ou PUMP_STATE)");
+            erreurs.add("type invalide (PRESSURE, FLOW, LEVEL, PUMP_STATE, PH, TURBIDITY ou CHLORINE)");
         } else if ("PUMP_STATE".equals(texte)) {
             Object etat = mesure.get("pumpState");
             if (!(etat instanceof String e) || !PUMP_STATES.contains(e)) {
@@ -57,7 +58,7 @@ public class MeasureValidator {
         }
     }
 
-    // Hypothèse à confirmer avec l'équipe : pression, débit et niveau ne sont jamais négatifs.
+    // Hypothèse à confirmer avec l'équipe : pression, débit, niveau et qualité de l'eau ne sont jamais négatifs.
     private void verifierValeur(Map<String, Object> mesure, List<String> erreurs) {
         Object v = mesure.get("value");
         if (!(v instanceof Number n)) {

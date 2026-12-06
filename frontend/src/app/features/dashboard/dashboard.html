@@ -36,15 +36,29 @@
           </div>
 
           <div class="flex flex-wrap items-center gap-space-md">
-            <div class="flex items-center gap-space-md rounded-xl bg-surface-container-low px-space-md py-space-sm shadow-inner">
-              <div class="flex items-center gap-2">
-                <span class="material-symbols-outlined text-[20px] {{ allSourcesUp() ? 'text-tertiary' : 'text-amber-600' }}" style="font-variation-settings: 'FILL' 1;">
+            <div class="flex flex-wrap items-center gap-space-md rounded-xl bg-surface-container-low px-space-md py-space-sm shadow-inner">
+              @if (weather(); as w) {
+                <div class="flex items-center gap-2" data-testid="weather" [attr.title]="w.stale ? 'Open-Meteo ne répond plus : dernière valeur connue' : 'Open-Meteo, mis à jour à ' + time(w.fetchedAt)">
+                  <span class="material-symbols-outlined text-[22px] text-primary" style="font-variation-settings: 'FILL' 1;">{{ w.icon }}</span>
+                  <div class="flex flex-col">
+                    <span class="font-label-md text-label-md font-bold text-on-surface">{{ fmt.num(w.temperatureC, 0) }}°C • {{ w.description }}</span>
+                    <span class="font-label-sm text-label-sm text-secondary">
+                      {{ w.location }}@if (w.windKmh !== null) { • vent {{ fmt.num(w.windKmh, 0) }} km/h }@if (w.stale) { • non à jour }
+                    </span>
+                  </div>
+                </div>
+              } @else {
+                <div class="flex items-center gap-2 text-secondary" data-testid="weather-off">
+                  <span class="material-symbols-outlined text-[20px]">cloud_off</span>
+                  <span class="font-label-sm text-label-sm">Météo indisponible</span>
+                </div>
+              }
+              <div class="h-6 w-px bg-outline-variant/60"></div>
+              <div class="flex items-center gap-1.5" [attr.title]="zones().length + ' zone(s) supervisée(s)'">
+                <span class="material-symbols-outlined text-[18px] {{ allSourcesUp() ? 'text-tertiary' : 'text-amber-600' }}" style="font-variation-settings: 'FILL' 1;">
                   {{ allSourcesUp() ? 'verified' : 'report' }}
                 </span>
-                <div class="flex flex-col">
-                  <span class="font-label-md text-label-md font-bold text-on-surface">{{ sourcesUp() }}/{{ sourceList().length }} sources en ligne</span>
-                  <span class="font-label-sm text-label-sm text-secondary">{{ zones().length }} zone(s) supervisée(s)</span>
-                </div>
+                <span class="font-label-sm text-label-sm font-semibold text-on-surface">{{ sourcesUp() }}/{{ sourceList().length }} sources</span>
               </div>
               <div class="h-6 w-px bg-outline-variant/60"></div>
               <div class="flex items-center gap-1.5 text-secondary">
@@ -204,47 +218,64 @@
           </div>
         </a>
 
-        <!-- Capteurs actifs -->
-        <a routerLink="/telemetry" [queryParams]="incidentsQuery({ type: null, priority: null })" data-testid="kpi-sensors"
+        <!-- Réservoirs : remplissage = niveau mesuré / hauteur utile -->
+        <a routerLink="/assets" data-testid="kpi-reservoirs"
           class="group relative flex flex-col justify-between overflow-hidden rounded-xl bg-surface-container-lowest p-space-lg shadow-sm transition-shadow hover:shadow-md">
           <div class="flex items-start justify-between">
             <div class="flex flex-col">
-              <span class="font-label-sm text-label-sm font-semibold uppercase tracking-wider text-secondary">Capteurs actifs</span>
+              <span class="font-label-sm text-label-sm font-semibold uppercase tracking-wider text-secondary">Réservoirs ({{ reservoirs()?.count ?? '—' }})</span>
               <div class="mt-1 flex items-baseline gap-1">
-                <span class="font-metric-value text-metric-value font-bold text-on-surface">{{ fmt.count(kpis()?.activeSensors) }}</span>
-                <span class="font-label-md text-label-md text-secondary">/ {{ fmt.count(kpis()?.totalSensors) }}</span>
+                <span class="font-metric-value text-metric-value font-bold text-on-surface">{{ reservoirs()?.fillPercent != null ? fmt.num(reservoirs()!.fillPercent, 0) + '%' : '—' }}</span>
+                <span class="font-label-md text-label-md text-secondary">remplissage</span>
               </div>
             </div>
             <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-secondary-container text-primary">
-              <span class="material-symbols-outlined text-[20px]">sensors</span>
+              <span class="material-symbols-outlined text-[20px]">propane_tank</span>
             </div>
           </div>
           <div class="mt-space-md flex items-center justify-between gap-2">
-            <div class="h-2 flex-1 overflow-hidden rounded-full bg-surface-container">
-              <div class="h-full rounded-full bg-primary transition-all duration-700" [style.width.%]="sensorRatio()"></div>
-            </div>
-            <span class="font-mono-telemetry text-mono-telemetry {{ (kpis()?.silentSensors ?? 0) > 0 ? 'text-amber-700' : 'text-secondary' }}">
-              {{ fmt.count(kpis()?.silentSensors) }} silencieux
-            </span>
+            @if (reservoirs()?.fillPercent != null) {
+              <div class="h-2 flex-1 overflow-hidden rounded-full bg-surface-container">
+                <div class="h-full rounded-full transition-all duration-700 {{ reservoirs()!.fillPercent! < 30 ? 'bg-amber-500' : 'bg-primary' }}" [style.width.%]="reservoirs()!.fillPercent"></div>
+              </div>
+              <span class="font-mono-telemetry text-mono-telemetry text-secondary">{{ fmt.volume(reservoirs()!.storedM3) }}</span>
+            } @else if (reservoirs() === null) {
+              <span class="font-label-sm text-label-sm text-secondary">Service des actifs indisponible</span>
+            } @else if (reservoirs()!.count === 0) {
+              <span class="font-label-sm text-label-sm text-secondary">Aucun réservoir déclaré</span>
+            } @else {
+              <span class="font-label-sm text-label-sm text-secondary">Hauteur ou niveau non renseigné</span>
+            }
           </div>
         </a>
 
-        <!-- Anomalies ouvertes -->
-        <a routerLink="/alerts" [queryParams]="alertsQuery({ status: 'OPEN' })" data-testid="kpi-anomalies"
-          class="group relative flex flex-col justify-between overflow-hidden rounded-xl bg-surface-container-lowest p-space-lg shadow-sm transition-shadow hover:shadow-md">
+        <!-- Qualité de l'eau : dernières mesures pH, turbidité, chlore -->
+        <a routerLink="/alerts" [queryParams]="alertsQuery({ type: 'WATER_QUALITY' })" data-testid="kpi-quality"
+          class="group relative flex flex-col justify-between overflow-hidden rounded-xl p-space-lg shadow-sm transition-shadow hover:shadow-md {{ quality()?.status === 'NON_CONFORME' ? 'bg-amber-500/10' : 'bg-surface-container-lowest' }}">
           <div class="flex items-start justify-between">
             <div class="flex flex-col">
-              <span class="font-label-sm text-label-sm font-semibold uppercase tracking-wider text-secondary">Anomalies ouvertes</span>
-              <span class="mt-1 font-metric-value text-metric-value font-bold text-on-surface">{{ fmt.count(kpis()?.openAnomalies) }}</span>
+              <span class="font-label-sm text-label-sm font-semibold uppercase tracking-wider text-secondary">Qualité eau</span>
+              @if (quality(); as q) {
+                <span class="mt-1 font-headline-md text-headline-md font-bold {{ q.status === 'CONFORME' ? 'text-tertiary' : 'text-amber-700' }}">
+                  {{ q.status === 'CONFORME' ? 'Conforme' : 'À surveiller' }}
+                </span>
+              } @else {
+                <span class="mt-1 font-metric-value text-metric-value font-bold text-on-surface">—</span>
+              }
             </div>
-            <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-100 text-amber-700">
-              <span class="material-symbols-outlined text-[20px]">warning</span>
+            <div class="flex h-10 w-10 items-center justify-center rounded-xl {{ quality()?.status === 'NON_CONFORME' ? 'bg-amber-100 text-amber-700' : 'bg-tertiary-fixed/40 text-tertiary' }}">
+              <span class="material-symbols-outlined text-[20px]">{{ quality()?.status === 'NON_CONFORME' ? 'science' : 'verified' }}</span>
             </div>
           </div>
-          <div class="mt-space-md flex items-center justify-between font-label-sm text-label-sm text-secondary">
-            <span>{{ fmt.count(o.anomalies?.total) }} détectée(s)</span>
-            <span>{{ fmt.count(o.anomalies?.resolved) }} résolue(s)</span>
-          </div>
+          @if (quality(); as q) {
+            <div class="mt-space-md flex items-center justify-between gap-1 font-label-sm text-label-sm text-secondary">
+              <span [class.text-amber-700]="q.outOfRange.includes('PH')">pH <strong class="text-on-surface">{{ fmt.num(q.ph) }}</strong></span>
+              <span [class.text-amber-700]="q.outOfRange.includes('TURBIDITY')">Turb. <strong class="text-on-surface">{{ fmt.num(q.turbidityNtu) }} NTU</strong></span>
+              <span [class.text-amber-700]="q.outOfRange.includes('CHLORINE')">Cl₂ <strong class="text-on-surface">{{ fmt.num(q.chlorineMgL) }} mg/l</strong></span>
+            </div>
+          } @else {
+            <span class="mt-space-md font-label-sm text-label-sm text-secondary">Aucun capteur de qualité</span>
+          }
         </a>
 
         <!-- Incidents actifs -->
@@ -403,7 +434,9 @@
 
           <div class="flex flex-wrap items-center justify-between gap-2 bg-surface-container-low/50 px-space-lg py-space-md font-label-sm text-label-sm text-secondary">
             <div class="flex flex-wrap items-center gap-space-lg">
-              <span>Capteurs sous surveillance : <strong class="text-on-surface">{{ fmt.count(kpis()?.totalSensors) }}</strong></span>
+              <a routerLink="/telemetry" [queryParams]="incidentsQuery({ type: null, priority: null })" data-testid="kpi-sensors" class="hover:underline">
+                Capteurs actifs : <strong class="text-on-surface">{{ fmt.count(kpis()?.activeSensors) }}/{{ fmt.count(kpis()?.totalSensors) }}</strong>
+              </a>
               <span>Silencieux : <strong class="{{ (kpis()?.silentSensors ?? 0) > 0 ? 'text-amber-700' : 'text-on-surface' }}">{{ fmt.count(kpis()?.silentSensors) }}</strong></span>
               <span>Débit total : <strong class="text-on-surface">{{ fmt.num(totalFlow(), 0) }} m³/h</strong></span>
             </div>
@@ -592,9 +625,10 @@
               <h3 id="types-title" class="font-headline-md text-headline-md font-bold text-on-surface">Répartition des anomalies</h3>
               <p class="font-label-sm text-label-sm text-secondary">Moteur de règles • période choisie</p>
             </div>
-            @if ((kpis()?.openAnomalies ?? 0) > 0) {
-              <span class="shrink-0 rounded-full bg-secondary-container px-2 py-0.5 font-label-sm text-label-sm font-bold text-on-secondary-container">{{ kpis()?.openAnomalies }} ouverte(s)</span>
-            }
+            <a routerLink="/alerts" [queryParams]="alertsQuery({ status: 'OPEN' })" data-testid="kpi-anomalies"
+              class="shrink-0 rounded-full bg-secondary-container px-2 py-0.5 font-label-sm text-label-sm font-bold text-on-secondary-container hover:underline">
+              {{ fmt.count(kpis()?.openAnomalies) }} ouverte(s)
+            </a>
           </div>
           @if (o.anomalies === null) {
             <p class="text-secondary">—</p>

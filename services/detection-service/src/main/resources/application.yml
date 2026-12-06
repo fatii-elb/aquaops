@@ -46,6 +46,14 @@ detection:
     max-flow: ${LEAK_MAX_FLOW:40.0}
     duration-seconds: ${LEAK_DURATION_SECONDS:10}
 
+  # Qualite de l'eau (anomalie WATER_QUALITY). Valeurs indicatives, a valider par le PO.
+  water-quality:
+    ph-min: ${WATER_PH_MIN:6.5}
+    ph-max: ${WATER_PH_MAX:8.5}
+    turbidity-max: ${WATER_TURBIDITY_MAX_NTU:0.5}
+    chlorine-min: ${WATER_CHLORINE_MIN_MGL:0.2}
+    chlorine-max: ${WATER_CHLORINE_MAX_MGL:1.0}
+
   thresholds:
     refresh-ms: ${THRESHOLDS_REFRESH_MS:15000}
     defaults:

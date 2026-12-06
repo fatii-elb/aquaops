@@ -1,13 +1,20 @@
 import { AnomalyStatus, Severity } from '../../shared/badges/badge-labels';
 
 /** Types d'anomalies produits par le service de détection. */
-export const ANOMALY_TYPES = ['LEAK_SUSPECTED', 'SENSOR_SILENT', 'PUMP_FAULT', 'LOW_LEVEL'] as const;
+export const ANOMALY_TYPES = [
+  'LEAK_SUSPECTED',
+  'SENSOR_SILENT',
+  'PUMP_FAULT',
+  'LOW_LEVEL',
+  'WATER_QUALITY',
+] as const;
 
 export const ANOMALY_TYPE_LABELS: Record<string, string> = {
   LEAK_SUSPECTED: 'Fuite probable',
   SENSOR_SILENT: 'Capteur silencieux',
   PUMP_FAULT: 'Pompe en défaut',
   LOW_LEVEL: 'Niveau de réservoir bas',
+  WATER_QUALITY: "Qualité de l'eau hors seuils",
 };
 
 /** Un type inconnu (nouveau type ajouté côté serveur) reste affiché tel quel. */

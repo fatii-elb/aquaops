@@ -9,6 +9,9 @@ public class NormalProfile implements ScenarioProfile {
     public static final double DEBIT_NORMAL = 20.0;
     public static final double NIVEAU_NORMAL = 5.0;
     public static final String POMPE_NORMALE = "NORMAL";
+    public static final double PH_NORMAL = 7.2;
+    public static final double TURBIDITE_NORMALE = 0.3;
+    public static final double CHLORE_NORMAL = 0.5;
 
     @Override
     public String name() {
@@ -33,6 +36,9 @@ public class NormalProfile implements ScenarioProfile {
             case FLOW -> Sample.value(DEBIT_NORMAL);
             case LEVEL -> Sample.value(NIVEAU_NORMAL);
             case PUMP_STATE -> Sample.pump(POMPE_NORMALE);
+            case PH -> Sample.value(PH_NORMAL);
+            case TURBIDITY -> Sample.value(TURBIDITE_NORMALE);
+            case CHLORINE -> Sample.value(CHLORE_NORMAL);
         };
     }
 }

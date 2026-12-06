@@ -84,4 +84,15 @@ class ScenarioProfilesTests {
         assertEquals(70.0, debitApres.value());
         assertEquals(NormalProfile.PRESSION_NORMALE, pressionApres.value());
     }
+
+    @Test
+    void qualiteDegradeeTurbiditeEtChloreApres5s() {
+        ScenarioProfile qualite = new WaterQualityProfile();
+        assertEquals(NormalProfile.TURBIDITE_NORMALE,
+                qualite.sampleAt(ReadingType.TURBIDITY, Duration.ofSeconds(1)).value());
+        assertEquals(WaterQualityProfile.TURBIDITE_HAUTE, qualite.sampleAt(ReadingType.TURBIDITY, APRES_5S).value());
+        assertEquals(WaterQualityProfile.CHLORE_BAS, qualite.sampleAt(ReadingType.CHLORINE, APRES_5S).value());
+        assertEquals(NormalProfile.PH_NORMAL, qualite.sampleAt(ReadingType.PH, APRES_5S).value());
+        assertEquals(NormalProfile.PRESSION_NORMALE, qualite.sampleAt(ReadingType.PRESSURE, APRES_5S).value());
+    }
 }

@@ -9,6 +9,7 @@ import {
   SensorStatus,
   Series,
   SeriesType,
+  Weather,
 } from './dashboard.model';
 
 /** Nombre de points demandés pour une série : assez pour une courbe lisible, jamais tout le brut. */
@@ -41,6 +42,11 @@ export class DashboardApi {
     return this.baseUrl.pipe(
       switchMap((base) => this.http.get<DashboardOverview>(`${base}/overview`, { params })),
     );
+  }
+
+  /** Météo actuelle (503 si indisponible ou désactivée). */
+  weather(): Observable<Weather> {
+    return this.baseUrl.pipe(switchMap((base) => this.http.get<Weather>(`${base}/weather`)));
   }
 
   sensors(zoneId: number | null): Observable<SensorStatus[]> {

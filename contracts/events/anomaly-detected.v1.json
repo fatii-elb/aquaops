@@ -9,7 +9,7 @@
   "properties": {
     "eventVersion": { "const": "1", "description": "Version du contrat." },
     "anomalyId": { "type": "string", "description": "Identifiant unique de l'anomalie (UUID)." },
-    "type": { "enum": ["LEAK_SUSPECTED", "SENSOR_SILENT", "PUMP_FAULT", "LOW_LEVEL"], "description": "Fuite probable (FR-09), capteur silencieux (FR-10), pompe en défaut (FR-11), niveau bas (FR-12)." },
+    "type": { "enum": ["LEAK_SUSPECTED", "SENSOR_SILENT", "PUMP_FAULT", "LOW_LEVEL", "WATER_QUALITY"], "description": "Fuite probable (FR-09), capteur silencieux (FR-10), pompe en défaut (FR-11), niveau bas (FR-12), qualité de l'eau hors seuils (pH, turbidité, chlore)." },
     "zoneId": { "type": "integer", "description": "Zone concernée." },
     "sensorId": { "type": "integer", "description": "Capteur à l'origine de l'anomalie, si applicable." },
     "dedupKey": { "type": "string", "description": "Clé de déduplication d'une anomalie persistante (FR-14), par exemple type:zoneId:sensorId." },

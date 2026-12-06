@@ -45,6 +45,19 @@ class MeasureValidatorTests {
     }
 
     @Test
+    void accepteLesMesuresDeQualiteDeLEau() {
+        for (String[] t : new String[][] {{"PH", "pH"}, {"TURBIDITY", "NTU"}, {"CHLORINE", "mg/L"}}) {
+            Map<String, Object> m = pression();
+            m.put("type", t[0]);
+            m.put("unit", t[1]);
+            m.put("value", 0.4);
+            assertTrue(validateur.validate(m).isValid(), t[0]);
+            m.remove("value");
+            assertFalse(validateur.validate(m).isValid(), t[0] + " sans valeur");
+        }
+    }
+
+    @Test
     void ignoreLesChampsInconnus() {
         Map<String, Object> m = pression();
         m.put("champInventeParUnAutreService", "x");

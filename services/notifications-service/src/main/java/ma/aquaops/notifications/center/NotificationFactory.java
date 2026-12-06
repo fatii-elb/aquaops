@@ -27,7 +27,8 @@ public final class NotificationFactory {
         "LEAK_SUSPECTED", "fuite probable",
         "SENSOR_SILENT", "capteur silencieux",
         "PUMP_FAULT", "pompe en défaut",
-        "LOW_LEVEL", "niveau de réservoir bas");
+        "LOW_LEVEL", "niveau de réservoir bas",
+        "WATER_QUALITY", "qualité de l'eau hors seuils");
 
     private NotificationFactory() {
     }

@@ -6,6 +6,7 @@ import ma.aquaops.detection.model.SensorReading;
 import ma.aquaops.detection.rules.LeakRule;
 import ma.aquaops.detection.rules.LowLevelRule;
 import ma.aquaops.detection.rules.Rule;
+import ma.aquaops.detection.rules.WaterQualityRule;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -117,6 +118,16 @@ public class DetectionEngine {
                         deduplicator.recover(
                                 reading.zoneId(),
                                 LowLevelRule.TYPE));
+            }
+
+            // ETAPE 3 ter : Retour a la normale de la qualite de l'eau
+            if (rule instanceof WaterQualityRule qualityRule
+                    && qualityRule.confirmsRecovery(reading)) {
+
+                notifyRecovered(reading.zoneId(), WaterQualityRule.TYPE,
+                        deduplicator.recover(
+                                reading.zoneId(),
+                                WaterQualityRule.TYPE));
             }
 
             // ETAPE 4 : Supprimer les anomalies repetees

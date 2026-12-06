@@ -31,7 +31,7 @@ class DownstreamClientTests {
         RestClient.Builder builder = RestClient.builder();
         server = MockRestServiceServer.bindTo(builder).build();
         DashboardProperties props = new DashboardProperties(new DashboardProperties.Services(
-                "http://incidents", "http://detection", "http://telemetry", "http://assets"), 60, 24, 31, 1000, 1000);
+                "http://incidents", "http://detection", "http://telemetry", "http://assets"), 60, 24, 31, 1000, 1000, null, null);
         client = new DownstreamClient(builder, props);
     }
 
@@ -91,6 +91,24 @@ class DownstreamClientTests {
         assertEquals(1, client.sensors("j").get(0).zoneId());
         assertEquals(2.5, client.latestReadings(1L, "j").get(0).value());
         assertEquals(40.5, client.series("FLOW", 1L, null, FROM, TO, 24, "j").points().get(0).avg());
+        server.verify();
+    }
+
+    @Test
+    void reservoirsEtCapteursAvecLeurEquipement() {
+        server.expect(requestTo("http://assets/api/assets/tanks"))
+                .andRespond(withSuccess("""
+                        [{"id":1,"name":"R1","zoneId":1,"capacityM3":1000.0,"heightM":6.0}]""",
+                        MediaType.APPLICATION_JSON));
+        server.expect(requestTo("http://assets/api/assets/sensors"))
+                .andRespond(withSuccess("""
+                        [{"id":3,"name":"N","type":"LEVEL","zoneId":1,"assetType":"TANK","assetId":1}]""",
+                        MediaType.APPLICATION_JSON));
+
+        assertEquals(6.0, client.tanks("t").get(0).heightM());
+        Downstream.Sensor s = client.sensors("t").get(0);
+        assertEquals("TANK", s.assetType());
+        assertEquals(1L, s.assetId());
         server.verify();
     }
 }

@@ -5,5 +5,8 @@
   { "sensorId": 4, "zoneId": 1, "type": "PUMP_STATE" },
   { "sensorId": 5, "zoneId": 2, "type": "PRESSURE" },
   { "sensorId": 6, "zoneId": 2, "type": "FLOW" },
-  { "sensorId": 7, "zoneId": 2, "type": "PUMP_STATE" }
+  { "sensorId": 7, "zoneId": 2, "type": "PUMP_STATE" },
+  { "sensorId": 8, "zoneId": 1, "type": "PH" },
+  { "sensorId": 9, "zoneId": 1, "type": "TURBIDITY" },
+  { "sensorId": 10, "zoneId": 1, "type": "CHLORINE" }
 ]
