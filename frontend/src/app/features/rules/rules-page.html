@@ -1,0 +1,421 @@
+<app-shell title="Règles de détection" active="rules">
+  <div class="mx-auto w-full max-w-7xl px-space-xl pb-space-3xl pt-space-xl">
+    <p class="mb-space-lg max-w-3xl font-body-md text-body-md text-secondary">
+      Consultez et réglez les règles qui déclenchent les anomalies. Une modification est tracée (auteur, date, motif, avant/après)
+      et prise en compte par le moteur sans redéploiement, sous 30 s au plus.
+    </p>
+
+    <!-- ===== Vue et filtres ===== -->
+    <form (ngSubmit)="applyFilters()" aria-label="Filtres des règles"
+      class="mb-space-lg grid grid-cols-1 items-end gap-space-md rounded-xl bg-surface-container-lowest p-space-lg shadow-sm md:grid-cols-2 lg:grid-cols-6">
+      <label class="flex flex-col gap-1 lg:col-span-2">
+        <span class="font-label-sm text-label-sm font-semibold uppercase tracking-wider text-secondary">Affichage</span>
+        <select name="view" [ngModel]="view()" (ngModelChange)="changeView($event)" data-testid="view"
+          class="rounded-lg bg-surface-container-low px-space-md py-space-sm font-body-md text-body-md text-on-surface focus:outline-none focus:ring-1 focus:ring-primary">
+          <option value="default">Modèles par défaut</option>
+          <option value="all">Toutes les règles (modèles et surcharges)</option>
+          @for (zone of zoneNames.zones(); track zone.id) {
+            <option [value]="'zone:' + zone.id">Règles effectives : {{ zone.name }}</option>
+          }
+        </select>
+      </label>
+      <label class="flex flex-col gap-1">
+        <span class="font-label-sm text-label-sm font-semibold uppercase tracking-wider text-secondary">Recherche</span>
+        <input type="text" name="q" [(ngModel)]="q" placeholder="Nom ou code" data-testid="filter-q"
+          class="rounded-lg bg-surface-container-low px-space-md py-space-sm font-body-md text-body-md text-on-surface placeholder:text-secondary focus:outline-none focus:ring-1 focus:ring-primary" />
+      </label>
+      <label class="flex flex-col gap-1">
+        <span class="font-label-sm text-label-sm font-semibold uppercase tracking-wider text-secondary">Type</span>
+        <select name="type" [(ngModel)]="type" data-testid="filter-type"
+          class="rounded-lg bg-surface-container-low px-space-md py-space-sm font-body-md text-body-md text-on-surface focus:outline-none focus:ring-1 focus:ring-primary">
+          <option value="">Tous</option>
+          @for (t of ruleTypes; track t) { <option [value]="t">{{ typeLabels[t] }}</option> }
+        </select>
+      </label>
+      <label class="flex flex-col gap-1">
+        <span class="font-label-sm text-label-sm font-semibold uppercase tracking-wider text-secondary">Criticité</span>
+        <select name="severity" [(ngModel)]="severity" data-testid="filter-severity"
+          class="rounded-lg bg-surface-container-low px-space-md py-space-sm font-body-md text-body-md text-on-surface focus:outline-none focus:ring-1 focus:ring-primary">
+          <option value="">Toutes</option>
+          @for (s of severities; track s) { <option [value]="s">{{ severityLabels[s] }}</option> }
+        </select>
+      </label>
+      <label class="flex flex-col gap-1">
+        <span class="font-label-sm text-label-sm font-semibold uppercase tracking-wider text-secondary">État</span>
+        <select name="state" [(ngModel)]="state" data-testid="filter-state"
+          class="rounded-lg bg-surface-container-low px-space-md py-space-sm font-body-md text-body-md text-on-surface focus:outline-none focus:ring-1 focus:ring-primary">
+          <option value="">Tous</option>
+          <option value="true">Activées</option>
+          <option value="false">Désactivées</option>
+        </select>
+      </label>
+      <div class="flex gap-space-sm lg:col-span-6 lg:justify-end">
+        <button type="submit" data-testid="apply"
+          class="rounded-lg bg-primary px-space-lg py-space-sm font-label-md text-label-md font-semibold text-on-primary transition-colors hover:bg-primary-container">Filtrer</button>
+        <button type="button" (click)="resetFilters()" data-testid="reset"
+          class="rounded-lg bg-surface-container-high px-space-lg py-space-sm font-label-md text-label-md font-semibold text-on-surface transition-colors hover:bg-surface-container-highest">Réinitialiser</button>
+      </div>
+    </form>
+
+    <div class="grid grid-cols-1 gap-space-lg xl:grid-cols-5">
+      <!-- ===== Liste ===== -->
+      <section aria-label="Règles" class="overflow-x-auto rounded-xl bg-surface-container-lowest pt-space-md shadow-sm {{ selected() ? 'xl:col-span-3' : 'xl:col-span-5' }}">
+        @if (loading() && !loaded()) {
+          <app-state-block kind="loading" />
+        } @else if (error(); as err) {
+          <app-state-block kind="error" [message]="err.message" [retryable]="err.retryable" (retry)="retry()" />
+        } @else if (visibleRows().length === 0) {
+          <app-state-block kind="empty" icon="rule" title="Aucune règle" message="Aucune règle ne correspond à ces critères." />
+        } @else {
+          <table class="w-full text-left">
+            <thead class="bg-surface-container-low">
+              <tr class="font-label-sm text-label-sm uppercase tracking-wider text-secondary">
+                <th scope="col" class="px-space-lg py-space-sm font-semibold">Règle</th>
+                <th scope="col" class="px-space-lg py-space-sm font-semibold">Type</th>
+                <th scope="col" class="px-space-lg py-space-sm font-semibold">Portée</th>
+                <th scope="col" class="px-space-lg py-space-sm font-semibold">Criticité</th>
+                <th scope="col" class="px-space-lg py-space-sm font-semibold">État</th>
+                <th scope="col" class="px-space-lg py-space-sm font-semibold">Version</th>
+                <th scope="col" class="px-space-lg py-space-sm font-semibold">Dernière modification</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (row of visibleRows(); track row.rule.id) {
+                <tr data-testid="row" tabindex="0" (click)="open(row)" (keydown.enter)="open(row)"
+                  class="cursor-pointer border-t border-outline-variant/30 align-top hover:bg-surface-container-low/50 focus:bg-surface-container-low focus:outline-none
+                    {{ selected()?.rule?.id === row.rule.id ? 'bg-surface-container-low' : '' }}">
+                  <td class="px-space-lg py-space-sm">
+                    <strong class="block text-on-surface" data-testid="name">{{ row.rule.name }}</strong>
+                    <span class="font-mono-telemetry text-mono-telemetry text-secondary">{{ row.rule.code }}</span>
+                  </td>
+                  <td class="px-space-lg py-space-sm font-body-sm text-body-sm text-on-surface-variant">{{ typeLabels[row.rule.type] }}</td>
+                  <td class="px-space-lg py-space-sm font-body-sm text-body-sm text-on-surface-variant" data-testid="scope">{{ scopeLabel(row) }}</td>
+                  <td class="px-space-lg py-space-sm">
+                    <span class="rounded-full px-space-xs py-space-2xs font-label-sm text-label-sm font-bold uppercase {{ severityClass(row.rule.severity) }}">{{ severityLabels[row.rule.severity] }}</span>
+                  </td>
+                  <td class="px-space-lg py-space-sm font-body-sm text-body-sm" data-testid="enabled">
+                    {{ row.rule.enabled ? 'Activée' : 'Désactivée' }}
+                  </td>
+                  <td class="px-space-lg py-space-sm font-mono-telemetry text-mono-telemetry text-on-surface-variant">v{{ row.rule.version }}</td>
+                  <td class="whitespace-nowrap px-space-lg py-space-sm font-body-sm text-body-sm text-on-surface-variant">
+                    {{ formatDateTime(row.rule.updatedAt) }}<span class="block text-secondary">{{ row.rule.updatedBy ?? '—' }}</span>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+          @if (zoneId() == null) {
+            <app-pagination [page]="page()" [size]="size()" [total]="total()" (pageChange)="changePage($event)" (sizeChange)="changeSize($event)" />
+          }
+        }
+      </section>
+
+      <!-- ===== Panneau de détail ===== -->
+      @if (selected(); as row) {
+        <aside aria-label="Détail de la règle" data-testid="panel"
+          class="flex flex-col gap-space-md rounded-xl bg-surface-container-lowest p-space-lg shadow-sm xl:col-span-2">
+          <header class="flex items-start justify-between gap-space-md">
+            <div class="min-w-0">
+              <h2 class="font-headline-md text-headline-md text-on-surface">{{ row.rule.name }}</h2>
+              <p class="font-mono-telemetry text-mono-telemetry text-secondary">
+                {{ row.rule.code }} · {{ typeLabels[row.rule.type] }} · {{ scopeLabel(row) }} · v{{ row.rule.version }}
+              </p>
+            </div>
+            <button type="button" (click)="closePanel()" aria-label="Fermer" data-testid="close"
+              class="rounded-lg p-space-xs text-secondary hover:bg-surface-container-low"><span class="material-symbols-outlined">close</span></button>
+          </header>
+
+          <div role="tablist" class="flex gap-space-sm border-b border-outline-variant/40">
+            <button role="tab" type="button" [attr.aria-selected]="tab() === 'params'" (click)="showParams()" data-testid="tab-params"
+              class="px-space-md py-space-xs font-label-md text-label-md {{ tab() === 'params' ? 'border-b-2 border-primary font-bold text-primary' : 'text-secondary' }}">Paramètres</button>
+            <button role="tab" type="button" [attr.aria-selected]="tab() === 'history'" (click)="showHistory()" data-testid="tab-history"
+              class="px-space-md py-space-xs font-label-md text-label-md {{ tab() === 'history' ? 'border-b-2 border-primary font-bold text-primary' : 'text-secondary' }}">Historique</button>
+          </div>
+
+          @if (message(); as m) {
+            <p role="status" data-testid="message" class="rounded-lg bg-primary-fixed px-space-md py-space-sm font-label-md text-label-md text-on-primary-fixed-variant">{{ m }}</p>
+          }
+          @if (panelError(); as e) {
+            <p role="alert" data-testid="panel-error" class="rounded-lg bg-error-container px-space-md py-space-sm font-label-md text-label-md text-on-error-container">{{ e }}</p>
+          }
+          @if (conflict()) {
+            <div role="alert" data-testid="conflict" class="flex items-center justify-between gap-space-md rounded-lg bg-tertiary-container px-space-md py-space-sm text-on-tertiary-container">
+              <span class="font-label-md text-label-md">Cette règle a été modifiée par quelqu'un d'autre. Vos changements n'ont pas été enregistrés.</span>
+              <button type="button" (click)="reloadAfterConflict()" data-testid="reload"
+                class="shrink-0 rounded-lg bg-primary px-space-md py-space-xs font-label-md text-label-md font-semibold text-on-primary">Recharger</button>
+            </div>
+          }
+
+          @if (tab() === 'params' && draft) {
+            @if (rights(); as r) {
+              @if (r.readOnlyReason) {
+                <p data-testid="read-only" class="rounded-lg bg-surface-container-low px-space-md py-space-sm font-body-sm text-body-sm text-on-surface-variant">{{ r.readOnlyReason }}</p>
+              }
+              @if (r.canOverride && zoneId() != null) {
+                @if (overrideOpen()) {
+                  <div class="flex flex-col gap-space-xs rounded-lg bg-surface-container-low p-space-md" data-testid="override-form">
+                    <label class="font-label-sm text-label-sm font-semibold text-secondary" for="override-reason">Motif de la surcharge (obligatoire)</label>
+                    <input id="override-reason" type="text" name="overrideReason" [(ngModel)]="overrideReason" data-testid="override-reason"
+                      class="rounded-lg bg-surface-container-lowest px-space-md py-space-sm font-body-md text-body-md focus:outline-none focus:ring-1 focus:ring-primary" />
+                    <div class="flex gap-space-sm">
+                      <button type="button" (click)="confirmOverride()" [disabled]="busy()" data-testid="override-confirm"
+                        class="rounded-lg bg-primary px-space-md py-space-xs font-label-md text-label-md font-semibold text-on-primary disabled:opacity-50">Créer la surcharge</button>
+                      <button type="button" (click)="cancelOverride()"
+                        class="rounded-lg bg-surface-container-high px-space-md py-space-xs font-label-md text-label-md font-semibold text-on-surface">Annuler</button>
+                    </div>
+                  </div>
+                } @else {
+                  <div>
+                    <button type="button" (click)="askOverride()" data-testid="override"
+                      class="rounded-lg bg-primary px-space-md py-space-sm font-label-md text-label-md font-semibold text-on-primary">Créer une surcharge pour cette zone</button>
+                  </div>
+                }
+              }
+            }
+
+            <form (ngSubmit)="review()" aria-label="Paramètres de la règle" class="flex flex-col gap-space-md">
+              <fieldset [disabled]="!rights()?.canEdit || mode() === 'confirm'" class="flex min-w-0 flex-col gap-space-md border-0 p-0">
+                <label class="flex flex-col gap-1">
+                  <span class="font-label-sm text-label-sm font-semibold uppercase tracking-wider text-secondary">Nom</span>
+                  <input type="text" name="name" [(ngModel)]="draft.name" data-testid="field-name"
+                    class="rounded-lg bg-surface-container-low px-space-md py-space-sm font-body-md text-body-md focus:outline-none focus:ring-1 focus:ring-primary disabled:opacity-60" />
+                  @if (errorFor('name'); as e) { <span class="text-error font-label-sm text-label-sm" data-testid="error-name">{{ e }}</span> }
+                </label>
+                <label class="flex flex-col gap-1">
+                  <span class="font-label-sm text-label-sm font-semibold uppercase tracking-wider text-secondary">Description</span>
+                  <textarea name="description" rows="2" [(ngModel)]="draft.description"
+                    class="rounded-lg bg-surface-container-low px-space-md py-space-sm font-body-md text-body-md focus:outline-none focus:ring-1 focus:ring-primary disabled:opacity-60"></textarea>
+                </label>
+                <label class="flex flex-col gap-1">
+                  <span class="font-label-sm text-label-sm font-semibold uppercase tracking-wider text-secondary">Criticité</span>
+                  <select name="severity" [(ngModel)]="draft.severity" data-testid="field-severity"
+                    class="rounded-lg bg-surface-container-low px-space-md py-space-sm font-body-md text-body-md focus:outline-none focus:ring-1 focus:ring-primary disabled:opacity-60">
+                    @for (s of severities; track s) { <option [value]="s">{{ severityLabels[s] }}</option> }
+                  </select>
+                  @if (errorFor('severity'); as e) { <span class="text-error font-label-sm text-label-sm">{{ e }}</span> }
+                </label>
+
+                @if (showConditions()) {
+                  <div class="flex flex-col gap-space-sm rounded-lg bg-surface-container-low p-space-md" data-testid="conditions">
+                    <div class="flex items-center justify-between">
+                      <h3 class="font-label-md text-label-md font-bold text-on-surface">Conditions</h3>
+                      @if (row.rule.type === 'MULTI_CRITERIA') {
+                        <label class="flex items-center gap-space-xs font-label-sm text-label-sm text-secondary">
+                          Opérateur
+                          <select name="operator" [(ngModel)]="draft.operator" data-testid="field-operator"
+                            class="rounded-lg bg-surface-container-lowest px-space-sm py-space-2xs font-body-sm text-body-sm disabled:opacity-60">
+                            <option value="AND">ET (toutes)</option>
+                            <option value="OR">OU (au moins une)</option>
+                          </select>
+                        </label>
+                      }
+                    </div>
+                    @if (errorFor('settings.conditions'); as e) { <span class="text-error font-label-sm text-label-sm">{{ e }}</span> }
+                    @if (errorFor('settings.operator'); as e) { <span class="text-error font-label-sm text-label-sm">{{ e }}</span> }
+                    @for (c of draft.conditions; track $index) {
+                      <div class="grid grid-cols-2 items-end gap-space-sm rounded-lg bg-surface-container-lowest p-space-sm" data-testid="condition">
+                        <label class="flex flex-col gap-1 font-label-sm text-label-sm text-secondary">Grandeur
+                          <select [name]="'quantity' + $index" [(ngModel)]="c.quantity" class="rounded-lg bg-surface-container-low px-space-sm py-space-xs font-body-sm text-body-sm disabled:opacity-60">
+                            @for (q of quantities; track q) { <option [value]="q">{{ quantityLabels[q] }}</option> }
+                          </select>
+                        </label>
+                        <label class="flex flex-col gap-1 font-label-sm text-label-sm text-secondary">Comparateur
+                          <select [name]="'comparator' + $index" [(ngModel)]="c.comparator" class="rounded-lg bg-surface-container-low px-space-sm py-space-xs font-body-sm text-body-sm disabled:opacity-60">
+                            @for (k of comparators; track k) { <option [value]="k">{{ comparatorLabels[k] }}</option> }
+                          </select>
+                        </label>
+                        <label class="flex flex-col gap-1 font-label-sm text-label-sm text-secondary">Valeur
+                          <input type="number" step="any" [name]="'value' + $index" [(ngModel)]="c.value" data-testid="field-value"
+                            class="rounded-lg bg-surface-container-low px-space-sm py-space-xs font-body-sm text-body-sm disabled:opacity-60" />
+                          @if (errorFor('settings.conditions[' + $index + '].value'); as e) { <span class="text-error" data-testid="error-value">{{ e }}</span> }
+                        </label>
+                        <label class="flex flex-col gap-1 font-label-sm text-label-sm text-secondary">Agrégat
+                          <select [name]="'aggregate' + $index" [(ngModel)]="c.aggregate" class="rounded-lg bg-surface-container-low px-space-sm py-space-xs font-body-sm text-body-sm disabled:opacity-60">
+                            @for (a of aggregates; track a) { <option [value]="a">{{ aggregateLabels[a] }}</option> }
+                          </select>
+                        </label>
+                        <label class="flex flex-col gap-1 font-label-sm text-label-sm text-secondary">Fenêtre (s)
+                          <input type="number" min="1" [name]="'cwindow' + $index" [(ngModel)]="c.windowSeconds"
+                            class="rounded-lg bg-surface-container-low px-space-sm py-space-xs font-body-sm text-body-sm disabled:opacity-60" />
+                          @if (errorFor('settings.conditions[' + $index + '].windowSeconds'); as e) { <span class="text-error">{{ e }}</span> }
+                        </label>
+                        @if (!isSingle() && rights()?.canEdit) {
+                          <button type="button" (click)="removeCondition($index)" [disabled]="draft.conditions.length <= 2" data-testid="remove-condition"
+                            class="justify-self-end rounded-lg bg-surface-container-high px-space-sm py-space-xs font-label-sm text-label-sm text-on-surface disabled:opacity-40">Supprimer</button>
+                        }
+                      </div>
+                    }
+                    @if (!isSingle() && rights()?.canEdit) {
+                      <button type="button" (click)="addCondition()" data-testid="add-condition" [disabled]="draft.conditions.length >= 6"
+                        class="w-fit rounded-lg bg-surface-container-high px-space-md py-space-xs font-label-md text-label-md font-semibold text-on-surface disabled:opacity-40">Ajouter une condition</button>
+                    }
+                  </div>
+                }
+
+                @if (row.rule.type === 'SILENCE') {
+                  <label class="flex flex-col gap-1">
+                    <span class="font-label-sm text-label-sm font-semibold uppercase tracking-wider text-secondary">Durée sans mesure (s)</span>
+                    <input type="number" min="1" name="silenceSeconds" [(ngModel)]="draft.silenceSeconds" data-testid="field-silence"
+                      class="rounded-lg bg-surface-container-low px-space-md py-space-sm font-body-md text-body-md disabled:opacity-60" />
+                    @if (errorFor('settings.silenceSeconds'); as e) { <span class="text-error font-label-sm text-label-sm">{{ e }}</span> }
+                  </label>
+                }
+                @if (row.rule.type === 'ASSET_STATE') {
+                  <label class="flex flex-col gap-1">
+                    <span class="font-label-sm text-label-sm font-semibold uppercase tracking-wider text-secondary">État surveillé</span>
+                    <select name="assetState" [(ngModel)]="draft.assetState" class="rounded-lg bg-surface-container-low px-space-md py-space-sm font-body-md text-body-md disabled:opacity-60">
+                      <option value="FAULT">FAULT (en défaut)</option>
+                      <option value="NORMAL">NORMAL</option>
+                    </select>
+                    @if (errorFor('settings.assetState'); as e) { <span class="text-error font-label-sm text-label-sm">{{ e }}</span> }
+                  </label>
+                }
+
+                @if (row.rule.type !== 'SILENCE') {
+                  <div class="grid grid-cols-2 gap-space-sm" data-testid="timing">
+                    @if (showConditions() && row.rule.type !== 'VARIATION' || row.rule.type === 'ASSET_STATE') {
+                      <label class="flex flex-col gap-1 font-label-sm text-label-sm text-secondary">Persistance (s)
+                        <input type="number" min="0" name="persistenceSeconds" [(ngModel)]="draft.persistenceSeconds" data-testid="field-persistence"
+                          class="rounded-lg bg-surface-container-low px-space-sm py-space-xs font-body-sm text-body-sm disabled:opacity-60" />
+                        @if (errorFor('settings.persistenceSeconds'); as e) { <span class="text-error" data-testid="error-persistence">{{ e }}</span> }
+                      </label>
+                    }
+                    @if (showConditions()) {
+                      <label class="flex flex-col gap-1 font-label-sm text-label-sm text-secondary">Fenêtre d'évaluation (s)
+                        <input type="number" min="1" name="windowSeconds" [(ngModel)]="draft.windowSeconds" data-testid="field-window"
+                          class="rounded-lg bg-surface-container-low px-space-sm py-space-xs font-body-sm text-body-sm disabled:opacity-60" />
+                        @if (errorFor('settings.windowSeconds'); as e) { <span class="text-error">{{ e }}</span> }
+                      </label>
+                      <label class="flex flex-col gap-1 font-label-sm text-label-sm text-secondary">Hystérésis (%)
+                        <input type="number" min="0" max="50" step="any" name="hysteresisPercent" [(ngModel)]="draft.hysteresisPercent"
+                          class="rounded-lg bg-surface-container-low px-space-sm py-space-xs font-body-sm text-body-sm disabled:opacity-60" />
+                        @if (errorFor('settings.hysteresisPercent'); as e) { <span class="text-error">{{ e }}</span> }
+                      </label>
+                      <label class="flex flex-col gap-1 font-label-sm text-label-sm text-secondary">Quorum de capteurs
+                        <input type="number" min="1" name="minSensors" [(ngModel)]="draft.minSensors"
+                          class="rounded-lg bg-surface-container-low px-space-sm py-space-xs font-body-sm text-body-sm disabled:opacity-60" />
+                        @if (errorFor('settings.minSensors'); as e) { <span class="text-error">{{ e }}</span> }
+                      </label>
+                    }
+                    <label class="flex flex-col gap-1 font-label-sm text-label-sm text-secondary">Refroidissement (s)
+                      <input type="number" min="0" name="cooldownSeconds" [(ngModel)]="draft.cooldownSeconds"
+                        class="rounded-lg bg-surface-container-low px-space-sm py-space-xs font-body-sm text-body-sm disabled:opacity-60" />
+                      @if (errorFor('settings.cooldownSeconds'); as e) { <span class="text-error">{{ e }}</span> }
+                    </label>
+                  </div>
+                }
+              </fieldset>
+
+              @if (rights()?.canEdit) {
+                <label class="flex flex-col gap-1">
+                  <span class="font-label-sm text-label-sm font-semibold uppercase tracking-wider text-secondary">Motif de la modification (obligatoire)</span>
+                  <input type="text" name="reason" [(ngModel)]="reason" [disabled]="mode() === 'confirm'" data-testid="field-reason" maxlength="500"
+                    class="rounded-lg bg-surface-container-low px-space-md py-space-sm font-body-md text-body-md focus:outline-none focus:ring-1 focus:ring-primary disabled:opacity-60" />
+                  @if (errorFor('reason'); as e) { <span class="text-error font-label-sm text-label-sm" data-testid="error-reason">{{ e }}</span> }
+                </label>
+
+                @if (mode() === 'confirm') {
+                  <section data-testid="confirm" aria-label="Confirmer les changements" class="flex flex-col gap-space-sm rounded-lg bg-surface-container-low p-space-md">
+                    <h3 class="font-label-md text-label-md font-bold text-on-surface">Vérifiez les changements avant d'enregistrer</h3>
+                    <ul class="flex flex-col gap-space-2xs font-body-sm text-body-sm">
+                      @for (c of changes(); track c.field) {
+                        <li data-testid="change"><strong>{{ fieldLabel(c.field) }}</strong> : {{ displayValue(c.field, c.before) }} → {{ displayValue(c.field, c.after) }}</li>
+                      }
+                    </ul>
+                    <div class="flex gap-space-sm">
+                      <button type="button" (click)="confirmSave()" [disabled]="busy()" data-testid="confirm-save"
+                        class="rounded-lg bg-primary px-space-md py-space-sm font-label-md text-label-md font-semibold text-on-primary disabled:opacity-50">Confirmer l'enregistrement</button>
+                      <button type="button" (click)="backToEdit()" data-testid="back"
+                        class="rounded-lg bg-surface-container-high px-space-md py-space-sm font-label-md text-label-md font-semibold text-on-surface">Modifier</button>
+                    </div>
+                  </section>
+                } @else {
+                  <div class="flex flex-wrap gap-space-sm">
+                    <button type="submit" [disabled]="busy()" data-testid="save"
+                      class="rounded-lg bg-primary px-space-lg py-space-sm font-label-md text-label-md font-semibold text-on-primary disabled:opacity-50">Enregistrer</button>
+                    <button type="button" (click)="open(row)" data-testid="cancel"
+                      class="rounded-lg bg-surface-container-high px-space-lg py-space-sm font-label-md text-label-md font-semibold text-on-surface">Annuler les changements</button>
+                  </div>
+                }
+
+                @if (toggleOpen()) {
+                  <div class="flex flex-col gap-space-xs rounded-lg bg-surface-container-low p-space-md" data-testid="toggle-form">
+                    <p class="font-body-sm text-body-sm text-on-surface">
+                      {{ row.rule.enabled ? 'Désactiver cette règle : elle ne créera plus d’anomalies.' : 'Réactiver cette règle.' }}
+                    </p>
+                    <label class="font-label-sm text-label-sm font-semibold text-secondary" for="toggle-reason">Motif (obligatoire)</label>
+                    <input id="toggle-reason" type="text" name="toggleReason" [(ngModel)]="toggleReason" data-testid="toggle-reason"
+                      class="rounded-lg bg-surface-container-lowest px-space-md py-space-sm font-body-md text-body-md" />
+                    <div class="flex gap-space-sm">
+                      <button type="button" (click)="confirmToggle()" [disabled]="busy()" data-testid="toggle-confirm"
+                        class="rounded-lg bg-primary px-space-md py-space-xs font-label-md text-label-md font-semibold text-on-primary disabled:opacity-50">Confirmer</button>
+                      <button type="button" (click)="cancelToggle()"
+                        class="rounded-lg bg-surface-container-high px-space-md py-space-xs font-label-md text-label-md font-semibold text-on-surface">Annuler</button>
+                    </div>
+                  </div>
+                } @else {
+                  <div>
+                    <button type="button" (click)="askToggle()" data-testid="toggle"
+                      class="rounded-lg bg-surface-container-high px-space-md py-space-xs font-label-md text-label-md font-semibold text-on-surface">
+                      {{ row.rule.enabled ? 'Désactiver la règle' : 'Activer la règle' }}
+                    </button>
+                  </div>
+                }
+              }
+            </form>
+          }
+
+          @if (tab() === 'history') {
+            <section aria-label="Historique des versions" data-testid="history" class="flex flex-col gap-space-md">
+              @if (historyLoading()) {
+                <app-state-block kind="loading" [rows]="3" />
+              } @else if (historyError(); as e) {
+                <app-state-block kind="error" [message]="e" (retry)="loadHistory()" />
+              } @else if (history().length === 0) {
+                <app-state-block kind="empty" icon="history" title="Aucun historique" message="Aucune version enregistrée pour cette règle." />
+              } @else {
+                @for (v of history(); track v.version) {
+                  <article data-testid="version" class="rounded-lg bg-surface-container-low p-space-md">
+                    <header class="flex flex-wrap items-center justify-between gap-space-xs">
+                      <strong class="font-label-md text-label-md text-on-surface">Version {{ v.version }} · {{ v.changeType }}@if (v.restoredFrom) { (reprend la v{{ v.restoredFrom }}) }</strong>
+                      <span class="font-label-sm text-label-sm text-secondary">{{ formatDateTime(v.createdAt) }} · {{ v.author }}@if (v.authorRole) { ({{ v.authorRole }}) }</span>
+                    </header>
+                    <p class="mt-space-2xs font-body-sm text-body-sm text-on-surface-variant">Motif : {{ v.reason }}</p>
+                    @if (v.changes.length > 0 && v.changeType !== 'CREATE') {
+                      <table class="mt-space-xs w-full text-left font-body-sm text-body-sm" aria-label="Avant et après">
+                        <thead><tr class="text-secondary"><th scope="col">Champ</th><th scope="col">Avant</th><th scope="col">Après</th></tr></thead>
+                        <tbody>
+                          @for (c of v.changes; track c.field) {
+                            <tr data-testid="diff"><td>{{ fieldLabel(c.field) }}</td><td>{{ displayValue(c.field, c.before) }}</td><td>{{ displayValue(c.field, c.after) }}</td></tr>
+                          }
+                        </tbody>
+                      </table>
+                    }
+                    @if (rights()?.canEdit && v.version !== row.rule.version) {
+                      @if (restoreTarget() === v.version) {
+                        <div class="mt-space-sm flex flex-col gap-space-xs" data-testid="restore-form">
+                          <label class="font-label-sm text-label-sm font-semibold text-secondary" [for]="'restore-reason-' + v.version">Motif de la restauration (obligatoire)</label>
+                          <input [id]="'restore-reason-' + v.version" type="text" name="restoreReason" [(ngModel)]="restoreReason" data-testid="restore-reason"
+                            class="rounded-lg bg-surface-container-lowest px-space-md py-space-sm font-body-md text-body-md" />
+                          <div class="flex gap-space-sm">
+                            <button type="button" (click)="confirmRestore()" [disabled]="busy()" data-testid="restore-confirm"
+                              class="rounded-lg bg-primary px-space-md py-space-xs font-label-md text-label-md font-semibold text-on-primary disabled:opacity-50">Restaurer</button>
+                            <button type="button" (click)="cancelRestore()"
+                              class="rounded-lg bg-surface-container-high px-space-md py-space-xs font-label-md text-label-md font-semibold text-on-surface">Annuler</button>
+                          </div>
+                        </div>
+                      } @else {
+                        <button type="button" (click)="askRestore(v.version)" data-testid="restore"
+                          class="mt-space-sm rounded-lg bg-surface-container-high px-space-md py-space-xs font-label-md text-label-md font-semibold text-on-surface">Restaurer cette version</button>
+                      }
+                    }
+                  </article>
+                }
+              }
+            </section>
+          }
+        </aside>
+      }
+    </div>
+  </div>
+</app-shell>

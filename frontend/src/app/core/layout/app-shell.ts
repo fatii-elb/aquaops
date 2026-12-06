@@ -40,6 +40,7 @@ export class AppShell {
     { key: 'dashboard', icon: 'grid_view', label: 'Tableau de bord', link: '/dashboard' },
     { key: 'assets', icon: 'hub', label: 'Réseau & Actifs', link: '/assets', roles: ['administrateur'] },
     { key: 'thresholds', icon: 'tune', label: 'Seuils par zone', link: '/thresholds', roles: ['administrateur'] },
+    { key: 'rules', icon: 'rule', label: 'Règles de détection', link: '/rules', roles: ['superviseur', 'administrateur'] },
     { key: 'telemetry', icon: 'sensors', label: 'Télémétrie & Capteurs', link: '/telemetry' },
     { key: 'alerts', icon: 'warning', label: 'Alertes & Anomalies', link: '/alerts' },
     { key: 'notifications', icon: 'notifications', label: 'Notifications', link: '/notifications' },
