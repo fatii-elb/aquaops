@@ -53,3 +53,16 @@ export interface ZoneInfo {
   id: number;
   name: string;
 }
+
+/** Indicateurs renvoyés par GET /api/incidents/stats (T-13). */
+export interface IncidentStats {
+  total: number;
+  active: number;
+  critical: number;
+  unassigned: number;
+  resolved: number;
+  /** Création jusqu'au premier passage à RESOLVED, en secondes ; nul si aucun incident résolu. */
+  meanResolutionSeconds: number | null;
+  byStatus: Record<IncidentStatus, number>;
+  byPriority: Record<Priority, number>;
+}
