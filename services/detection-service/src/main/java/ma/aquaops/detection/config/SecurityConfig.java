@@ -16,9 +16,12 @@ import org.springframework.security.web.SecurityFilterChain;
 public class SecurityConfig {
 
     private static final String[] TOUS = {"operateur", "superviseur", "technicien", "administrateur"};
+    /** Regles de detection : le technicien n'a aucun acces. */
+    private static final String[] LECTURE_REGLES = {"operateur", "superviseur", "administrateur"};
+    private static final String[] ECRITURE_REGLES = {"superviseur", "administrateur"};
 
     @Bean
-    SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
+    SecurityFilterChain filterChain(HttpSecurity http, RuleAccessDeniedHandler accessDeniedHandler) throws Exception {
         JwtAuthenticationConverter jwtConverter = new JwtAuthenticationConverter();
         jwtConverter.setJwtGrantedAuthoritiesConverter(new KeycloakRoleConverter());
 
@@ -31,7 +34,14 @@ public class SecurityConfig {
                 // Seuils par zone (FR-13) : lecture pour tous, modification reservee a l'administrateur
                 .requestMatchers(HttpMethod.GET, "/api/detection/thresholds", "/api/detection/thresholds/**").hasAnyRole(TOUS)
                 .requestMatchers(HttpMethod.PUT, "/api/detection/thresholds/**").hasRole("administrateur")
+                // Regles de detection (T-05). Les modeles par defaut : administrateur seul (controle dans le service).
+                .requestMatchers(HttpMethod.GET, "/api/detection/rules", "/api/detection/rules/**",
+                        "/api/detection/zones/*/rules/effective").hasAnyRole(LECTURE_REGLES)
+                .requestMatchers(HttpMethod.POST, "/api/detection/rules", "/api/detection/rules/**").hasAnyRole(ECRITURE_REGLES)
+                .requestMatchers(HttpMethod.PUT, "/api/detection/rules/**").hasAnyRole(ECRITURE_REGLES)
+                .requestMatchers(HttpMethod.PATCH, "/api/detection/rules/**").hasAnyRole(ECRITURE_REGLES)
                 .anyRequest().denyAll())
+            .exceptionHandling(e -> e.accessDeniedHandler(accessDeniedHandler))
             .oauth2ResourceServer(o -> o.jwt(j -> j.jwtAuthenticationConverter(jwtConverter)));
         return http.build();
     }

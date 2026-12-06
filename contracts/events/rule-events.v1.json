@@ -1,0 +1,55 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "rule-events.v1",
+  "title": "RuleEvent",
+  "description": "BROUILLON v1. Produit par detection-service (E2, gestion des regles) apres chaque creation, modification, activation, desactivation ou restauration d'une regle de detection, et a chaque refus d'acces a l'API des regles. Consomme par assets-service (journal d'audit). La trace complete et durable reste la table detection_rule_version.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["eventVersion", "eventType", "actor", "occurredAt"],
+  "properties": {
+    "eventVersion": { "const": "1", "description": "Version du contrat." },
+    "eventType": {
+      "enum": ["RULE_CREATED", "RULE_UPDATED", "RULE_ENABLED", "RULE_DISABLED", "RULE_RESTORED", "RULE_ACCESS_DENIED"],
+      "description": "Ce qui vient de se passer sur la regle."
+    },
+    "ruleId": { "type": ["integer", "null"], "description": "Identifiant de la regle (absent pour un refus d'acces)." },
+    "code": { "type": ["string", "null"], "description": "Code de la regle, par exemple LEAK_PROBABLE." },
+    "zoneId": { "type": ["integer", "null"], "description": "Zone de la surcharge ; vide pour un modele par defaut." },
+    "version": { "type": ["integer", "null"], "description": "Numero de version de la regle apres l'evenement." },
+    "actor": { "type": "string", "description": "Nom d'utilisateur (preferred_username) a l'origine de l'action." },
+    "actorRole": { "type": ["string", "null"], "description": "Role le plus eleve de l'auteur." },
+    "reason": { "type": ["string", "null"], "description": "Motif saisi par l'auteur." },
+    "changes": {
+      "type": ["array", "null"],
+      "description": "Differences avant/apres, champ par champ.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["field", "before", "after"],
+        "properties": {
+          "field": { "type": "string" },
+          "before": { "type": "string", "description": "Valeur avant ; chaine vide si absente." },
+          "after": { "type": "string", "description": "Valeur apres ; chaine vide si absente." }
+        }
+      }
+    },
+    "detail": { "type": ["string", "null"], "description": "Resume lisible repris tel quel dans le journal d'audit." },
+    "occurredAt": { "type": "string", "format": "date-time", "description": "Horodatage de l'evenement, UTC, ISO 8601." }
+  },
+  "examples": [
+    {
+      "eventVersion": "1",
+      "eventType": "RULE_UPDATED",
+      "ruleId": 12,
+      "code": "LEAK_PROBABLE",
+      "zoneId": 3,
+      "version": 2,
+      "actor": "test-superviseur",
+      "actorRole": "superviseur",
+      "reason": "Reseau ancien, pics frequents",
+      "changes": [{ "field": "settings.persistenceSeconds", "before": "10", "after": "25" }],
+      "detail": "version 2, zone 3 : settings.persistenceSeconds : 10 -> 25 (motif : Reseau ancien, pics frequents)",
+      "occurredAt": "2027-01-20T10:00:00Z"
+    }
+  ]
+}
