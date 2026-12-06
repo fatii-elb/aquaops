@@ -18,11 +18,11 @@ import java.time.Instant;
  * Unicite (code, portee) : une seule regle par code et par zone, et une seule par defaut.
  */
 @Entity
-@Table(name = "detection_rule",
-        uniqueConstraints = @UniqueConstraint(name = "uk_detection_rule_code_scope", columnNames = {"code", "scope_key"}),
+@Table(name = "rule_admin_rule",
+        uniqueConstraints = @UniqueConstraint(name = "uk_rule_admin_rule_code_scope", columnNames = {"code", "scope_key"}),
         indexes = {
-            @Index(name = "idx_detection_rule_zone", columnList = "zone_id"),
-            @Index(name = "idx_detection_rule_type", columnList = "type")
+            @Index(name = "idx_rule_admin_rule_zone", columnList = "zone_id"),
+            @Index(name = "idx_rule_admin_rule_type", columnList = "type")
         })
 public class DetectionRule {
 

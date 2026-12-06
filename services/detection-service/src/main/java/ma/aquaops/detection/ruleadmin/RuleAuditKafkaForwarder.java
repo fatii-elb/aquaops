@@ -17,7 +17,7 @@ import tools.jackson.databind.json.JsonMapper;
  * Transmet les evenements d'audit des regles a Kafka, uniquement apres la validation de la transaction
  * (une modification annulee ne laisse aucune trace dans le journal central). L'envoi se fait dans un fil
  * separe : un Kafka indisponible ne ralentit ni ne fait echouer la requete ; l'echec est journalise et
- * l'historique reste disponible dans detection_rule_version.
+ * l'historique reste disponible dans rule_admin_version.
  */
 @Component
 @ConditionalOnProperty(name = "detection.rules.audit.enabled", havingValue = "true", matchIfMissing = true)
