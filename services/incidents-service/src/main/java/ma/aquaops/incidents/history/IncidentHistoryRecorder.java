@@ -1,7 +1,10 @@
 package ma.aquaops.incidents.history;
 
 import java.time.Clock;
+import java.time.Instant;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import ma.aquaops.incidents.state.IncidentStatus;
 import org.springframework.stereotype.Component;
@@ -91,5 +94,14 @@ public class IncidentHistoryRecorder {
                     "commentaire trop long (" + IncidentHistoryEntry.COMMENT_MAX_LENGTH + " caracteres maximum)");
         }
         return text;
+    }
+
+    /** T-13 : pour chaque incident, l'heure de son premier passage a RESOLVED (statistiques). */
+    public Map<Long, Instant> firstResolvedAtByIncident() {
+        Map<Long, Instant> result = new HashMap<>();
+        for (IncidentHistoryEntry entry : repository.findByToStatus(IncidentStatus.RESOLVED)) {
+            result.merge(entry.getIncidentId(), entry.getOccurredAt(), (a, b) -> a.isBefore(b) ? a : b);
+        }
+        return result;
     }
 }
