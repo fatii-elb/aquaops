@@ -48,7 +48,7 @@ class IncidentStatsRepositoryTests {
     IncidentStatsRepository repository;
 
     @Autowired
-    IncidentStatsController controller;
+    IncidentDashboardStatsController controller;
 
     @Autowired
     JdbcTemplate jdbc;
