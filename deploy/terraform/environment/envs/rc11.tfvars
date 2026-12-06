@@ -65,10 +65,13 @@ infrastructure_enabled = true
 # CRITICAL) and imported into k3s: see README, "Image Eureka".
 eureka_image = "localhost/aquaops/eureka-server:b496543"
 
-# The 7 services, images built from this commit of main (01434e2: includes
-# the detection database and JWT security of PR #116), scanned and imported
-# into k3s (README, "Images des services"). The gateway reaches assets through
-# Eureka, the others at their fixed address until they get the Eureka client.
+# The 7 services, images built from this commit of main, scanned and imported
+# into k3s (README, "Images des services"). Since ff44170 every service has
+# the Eureka client (EUREKA_ENABLED / EUREKA_URL from the ConfigMap), so the
+# gateway reaches all of them through Eureka (lb://). The route list and the
+# image tag go together: images older than the Eureka clients (01434e2: assets
+# only) need gateway_eureka_routes = ["assets"].
+# RC-11 starts with: deploy/k3s/import-images.sh ff44170 (README, § 4).
 services_enabled      = true
-services_image_tag    = "01434e2"
-gateway_eureka_routes = ["assets"]
+services_image_tag    = "ff44170"
+gateway_eureka_routes = ["telemetry", "assets", "detection", "incidents", "notifications", "simulator"]

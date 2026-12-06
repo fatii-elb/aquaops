@@ -30,7 +30,7 @@ locals {
     TELEMETRY_INGEST_RATE_LIMIT = "500"
     KEYCLOAK_BASE_URL           = "http://keycloak:8180"
     # Must equal the "iss" of the tokens: to agree with E2 (single issuer URL).
-    KEYCLOAK_ISSUER_URI         = "http://keycloak:8180/realms/aquaops"
+    KEYCLOAK_ISSUER_URI = "http://keycloak:8180/realms/aquaops"
   }, var.config)
 }
 
