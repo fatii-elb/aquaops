@@ -22,6 +22,7 @@ public class AuditService {
 
     public static final String SOURCE_ASSETS = "assets-service";
     public static final String SOURCE_INCIDENTS = "incident-events";
+    public static final String SOURCE_RULES = "rule-events";
 
     /** Du plus puissant au moins puissant : on garde le premier role present. */
     private static final List<String> ROLES = List.of("administrateur", "superviseur", "technicien", "operateur");
