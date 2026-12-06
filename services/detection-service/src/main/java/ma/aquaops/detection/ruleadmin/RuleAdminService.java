@@ -39,14 +39,14 @@ public class RuleAdminService {
     private static final int MAX_PAGE_SIZE = 100;
     private static final int AUDIT_SUMMARY_LENGTH = 700;
 
-    private final DetectionRuleRepository rules;
-    private final DetectionRuleVersionRepository versions;
+    private final RuleAdminRuleRepository rules;
+    private final RuleAdminVersionRepository versions;
     private final RuleValidator validator;
     private final JsonMapper json;
     private final Clock clock;
     private final ApplicationEventPublisher events;
 
-    public RuleAdminService(DetectionRuleRepository rules, DetectionRuleVersionRepository versions,
+    public RuleAdminService(RuleAdminRuleRepository rules, RuleAdminVersionRepository versions,
                             RuleValidator validator, JsonMapper json, Clock clock, ApplicationEventPublisher events) {
         this.rules = rules;
         this.versions = versions;

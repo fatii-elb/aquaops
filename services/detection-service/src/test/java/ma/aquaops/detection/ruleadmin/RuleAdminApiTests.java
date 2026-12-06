@@ -43,8 +43,8 @@ class RuleAdminApiTests {
 
     @Autowired WebApplicationContext wac;
     @Autowired JsonMapper json;
-    @Autowired DetectionRuleRepository rules;
-    @Autowired DetectionRuleVersionRepository versions;
+    @Autowired RuleAdminRuleRepository rules;
+    @Autowired RuleAdminVersionRepository versions;
     @Autowired ApplicationEvents events;
     MockMvc mvc;
 
