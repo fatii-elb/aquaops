@@ -1,7 +1,7 @@
 <app-shell title="Journal d'audit" active="audit">
   <div class="mx-auto w-full max-w-7xl px-space-xl pb-space-3xl pt-space-xl">
     <p class="mb-space-lg font-body-md text-body-md text-secondary">
-      Qui a fait quoi, et quand : actions sur les actifs, les interventions et les incidents. Les plus récentes d'abord.
+      Qui a fait quoi, et quand : actions sur les actifs, les interventions, les incidents et les règles de détection. Les plus récentes d'abord.
     </p>
 
     <!-- ===== Filtres ===== -->
@@ -47,6 +47,8 @@
       <p role="alert" data-testid="error"
         class="mb-space-md rounded-xl bg-error-container px-space-md py-space-sm font-label-md text-label-md text-on-error-container">
         {{ error() }}
+        <button type="button" (click)="retry()" data-testid="retry"
+          class="ml-space-sm rounded-lg bg-surface-container-lowest px-space-md py-space-2xs font-label-md text-label-md font-semibold text-on-surface">Réessayer</button>
       </p>
     }
 
@@ -74,7 +76,12 @@
               <td class="px-space-lg py-space-sm">
                 <span class="font-label-md text-label-md font-semibold text-on-surface">{{ actionLabel(e.action) }}</span>
                 <span class="block font-body-sm text-body-sm text-secondary">
-                  {{ entityLabel(e.entityType) }}@if (e.entityId) { n° {{ e.entityId }} }
+                  @if (link(e); as l) {
+                    <a [routerLink]="l.commands" [queryParams]="l.queryParams" data-testid="entity-link"
+                      class="font-semibold text-primary underline-offset-2 hover:underline">{{ entityLabel(e.entityType) }} n° {{ e.entityId }}</a>
+                  } @else {
+                    {{ entityLabel(e.entityType) }}@if (e.entityId) { n° {{ e.entityId }} }
+                  }
                 </span>
               </td>
               <td class="px-space-lg py-space-sm font-body-sm text-body-sm text-on-surface-variant">{{ e.details || '—' }}</td>

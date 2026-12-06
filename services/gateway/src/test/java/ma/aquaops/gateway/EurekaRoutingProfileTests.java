@@ -36,7 +36,8 @@ class EurekaRoutingProfileTests {
 				"detection", "lb://detection-service",
 				"incidents", "lb://incidents-service",
 				"notifications", "lb://notifications-service",
-				"simulator", "lb://simulator"));
+				"simulator", "lb://simulator",
+				"dashboard", "lb://dashboard-service"));
 	}
 
 	@Test

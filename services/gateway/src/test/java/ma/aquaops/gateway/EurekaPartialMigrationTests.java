@@ -33,7 +33,8 @@ class EurekaPartialMigrationTests {
 				"detection", "lb://detection-service",
 				"incidents", "lb://incidents-service",
 				"notifications", "lb://notifications-service",
-				"simulator", "http://simulator:8086"));
+				"simulator", "http://simulator:8086",
+				"dashboard", "lb://dashboard-service"));
 	}
 
 }

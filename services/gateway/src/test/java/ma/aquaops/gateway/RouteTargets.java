@@ -9,14 +9,15 @@ import org.springframework.cloud.gateway.route.RouteLocator;
 /** Test helper: the routes the gateway really built, by id. */
 final class RouteTargets {
 
-	/** The 6 routes and their /api prefix: the API contract. */
+	/** The 7 routes and their /api prefix: the API contract (dashboard added by T-10). */
 	static final Map<String, String> PREFIXES = Map.of(
 			"telemetry", "/api/telemetry/**",
 			"assets", "/api/assets/**",
 			"detection", "/api/detection/**",
 			"incidents", "/api/incidents/**",
 			"notifications", "/api/notifications/**",
-			"simulator", "/api/simulator/**");
+			"simulator", "/api/simulator/**",
+			"dashboard", "/api/dashboard/**");
 
 	private RouteTargets() {
 	}

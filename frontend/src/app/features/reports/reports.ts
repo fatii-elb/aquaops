@@ -1,4 +1,4 @@
-import { Component, HostListener, OnInit, ViewEncapsulation, computed, inject, signal } from '@angular/core';
+import { Component, HostListener, OnInit, ViewEncapsulation, computed, effect, inject, signal, untracked } from '@angular/core';
 import { forkJoin } from 'rxjs';
 import { AppShell } from '../../core/layout/app-shell';
 import { errorMessage } from '../incidents/incident-api';
@@ -64,6 +64,10 @@ export class Reports implements OnInit {
   readonly zones = signal<ZoneInfo[]>([]);
   readonly loading = signal(true);
   readonly error = signal<string | null>(null);
+  /** Temps moyen de résolution exact, calculé par le serveur sur la période (secondes) ; nul s'il n'est pas disponible. */
+  readonly serverMeanSeconds = signal<number | null>(null);
+  /** Anomalies ouvertes en ce moment (service de détection) ; nul si le service ne répond pas. */
+  readonly openAnomalies = signal<number | null>(null);
 
   // Filtres.
   readonly now = signal(new Date());
@@ -83,6 +87,12 @@ export class Reports implements OnInit {
   readonly periodIncidents = computed(() => filterByPeriod(this.incidents(), this.range()));
   readonly indicators = computed(() => computeIndicators(this.periodIncidents(), this.interventions(), this.range()));
   readonly chart = computed(() => lineChart(incidentsPerDay(this.periodIncidents())));
+  /** Temps moyen de résolution : valeur exacte du serveur, sinon estimation calculée dans le navigateur. */
+  readonly meanResolutionMs = computed(() => {
+    const exact = this.serverMeanSeconds();
+    return exact !== null ? Math.round(exact * 1000) : this.indicators().meanResolutionMs;
+  });
+  readonly meanIsExact = computed(() => this.serverMeanSeconds() !== null);
   readonly report = computed(() =>
     filterReport(this.periodIncidents(), { priority: this.priority(), status: this.status(), zoneId: this.zoneId() }),
   );
@@ -104,6 +114,23 @@ export class Reports implements OnInit {
     return `Du ${from ?? 'début'} au ${to ?? 'jour même'}`;
   });
 
+  constructor() {
+    // La période change : on redemande le temps moyen exact au serveur.
+    effect(() => {
+      const range = this.range();
+      const invalid = this.rangeError();
+      untracked(() => {
+        if (invalid) {
+          this.serverMeanSeconds.set(null);
+          return;
+        }
+        this.source
+          .meanResolutionSeconds(range.from?.toISOString() ?? null, range.to?.toISOString() ?? null)
+          .subscribe((seconds) => this.serverMeanSeconds.set(seconds));
+      });
+    });
+  }
+
   ngOnInit(): void {
     this.load();
   }
@@ -112,6 +139,7 @@ export class Reports implements OnInit {
     this.loading.set(true);
     this.error.set(null);
     this.now.set(new Date());
+    this.source.openAnomalies().subscribe((count) => this.openAnomalies.set(count));
     forkJoin({ incidents: this.source.incidents(), interventions: this.source.interventions(), zones: this.source.zones() }).subscribe({
       next: ({ incidents, interventions, zones }) => {
         this.incidents.set(incidents);

@@ -13,6 +13,7 @@ aquaops:
       incidents: ${INCIDENTS_URL:lb://incidents-service}
       notifications: ${NOTIFICATIONS_URL:lb://notifications-service}
       simulator: ${SIMULATOR_URL:lb://simulator}
+      dashboard: ${DASHBOARD_URL:lb://dashboard-service}
 
 eureka:
   client:

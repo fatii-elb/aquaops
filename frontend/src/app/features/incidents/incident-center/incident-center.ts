@@ -6,8 +6,8 @@ import { NotificationStream } from '../../../core/notification-stream';
 import { IncidentApi } from '../incident-api';
 import { IncidentCreate } from '../incident-create/incident-create';
 import { IncidentPanel } from '../incident-panel/incident-panel';
-import { PRIORITIES, STAGES, incidentCode, priorityClass, priorityLabel, sortIncidents, statusClass, statusLabel, timeAgo, typeLabel } from '../incident-rules';
-import { Incident, IncidentStatus, Priority } from '../incident.model';
+import { PRIORITIES, STAGES, formatDuration, incidentCode, priorityClass, priorityLabel, sortIncidents, statusClass, statusLabel, timeAgo, typeLabel } from '../incident-rules';
+import { Incident, IncidentStats, IncidentStatus, Priority } from '../incident.model';
 import { ZoneNames } from '../zone-names';
 
 /**
@@ -35,6 +35,10 @@ export class IncidentCenter implements OnInit, OnDestroy {
   protected readonly priorityFilter = signal<Priority | ''>('');
   protected readonly query = signal('');
   protected readonly showCreate = signal(false);
+  /** Indicateurs du serveur (GET /api/incidents/stats) ; nul tant qu'ils ne sont pas arrivés. */
+  protected readonly stats = signal<IncidentStats | null>(null);
+  protected readonly unassignedOnly = signal(false);
+  protected readonly zoneFilter = signal<number | null>(null);
   protected readonly now = signal(Date.now());
 
   /** Incident choisi à la main ou par l'adresse /incidents/:id ; sinon le premier de la liste. */
@@ -45,11 +49,19 @@ export class IncidentCenter implements OnInit, OnDestroy {
     const status = this.statusFilter();
     const priority = this.priorityFilter();
     const q = this.query().trim().toLowerCase();
+    const unassigned = this.unassignedOnly();
+    const zone = this.zoneFilter();
     const filtered = this.incidents().filter((i) => {
       if (status && i.status !== status) {
         return false;
       }
       if (priority && i.priority !== priority) {
+        return false;
+      }
+      if (unassigned && i.assignee) {
+        return false;
+      }
+      if (zone !== null && i.zoneId !== zone) {
         return false;
       }
       if (!q) {
@@ -117,6 +129,7 @@ export class IncidentCenter implements OnInit, OnDestroy {
   }
 
   protected load(): void {
+    this.loadStats();
     this.api.list().subscribe({
       next: (list) => {
         this.incidents.set(list);
@@ -126,6 +139,24 @@ export class IncidentCenter implements OnInit, OnDestroy {
       },
       error: () => this.error.set(true),
     });
+  }
+
+  private loadStats(): void {
+    this.api.stats().subscribe({
+      next: (s) => this.stats.set(s && typeof s.total === 'number' ? s : null),
+      error: () => this.stats.set(null),
+    });
+  }
+
+  /** Zones présentes dans la liste, pour le filtre de zone. */
+  protected readonly zoneOptions = computed(() => [...new Set(this.incidents().map((i) => i.zoneId))].sort((x, y) => x - y));
+
+  protected toggleUnassigned(): void {
+    this.unassignedOnly.set(!this.unassignedOnly());
+  }
+
+  protected setZone(value: string): void {
+    this.zoneFilter.set(value === '' ? null : Number(value));
   }
 
   protected select(id: number): void {
@@ -156,6 +187,7 @@ export class IncidentCenter implements OnInit, OnDestroy {
     return timeAgo(iso, this.now());
   }
 
+  protected readonly formatDuration = formatDuration;
   protected readonly code = incidentCode;
   protected readonly statusLabel = statusLabel;
   protected readonly statusClass = statusClass;

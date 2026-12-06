@@ -13,6 +13,12 @@ const ACTIONS: Record<string, string> = {
   LOGIN: 'Connexion',
   LOGIN_ERROR: 'Échec de connexion',
   LOGOUT: 'Déconnexion',
+  RULE_CREATED: 'Règle créée (surcharge de zone)',
+  RULE_UPDATED: 'Règle modifiée',
+  RULE_ENABLED: 'Règle activée',
+  RULE_DISABLED: 'Règle désactivée',
+  RULE_RESTORED: 'Règle restaurée',
+  RULE_ACCESS_DENIED: 'Accès aux règles refusé',
 };
 
 const ENTITIES: Record<string, string> = {
@@ -24,6 +30,7 @@ const ENTITIES: Record<string, string> = {
   INTERVENTION: 'Intervention',
   INCIDENT: 'Incident',
   USER: 'Utilisateur',
+  RULE: 'Règle de détection',
 };
 
 /** Libellé français d'une action ; une valeur inconnue s'affiche telle quelle (jamais d'erreur). */
@@ -61,5 +68,31 @@ export function errorMessage(error: unknown): string {
       return 'Service injoignable : vérifiez la connexion puis réessayez.';
     default:
       return 'Impossible de charger le journal d\u2019audit. Réessayez dans un instant.';
+  }
+}
+
+/** Destination d'un lien vers l'objet concerné par une ligne du journal. */
+export interface EntityLink {
+  commands: unknown[];
+  queryParams?: Record<string, string>;
+}
+
+const ASSET_TYPES = ['ZONE', 'PIPE', 'TANK', 'PUMP', 'SENSOR'];
+
+/**
+ * Lien vers la page de l'objet, ou null s'il n'y en a pas ou si le rôle ne peut pas l'ouvrir
+ * (les actifs sont réservés à l'administrateur ; un lien vers une page refusée serait trompeur).
+ */
+export function entityLink(entityType: string, entityId: string | null, hasRole: (roles: string[]) => boolean): EntityLink | null {
+  if (!entityId || !/^\d+$/.test(entityId)) return null;
+  switch (entityType) {
+    case 'INCIDENT':
+      return { commands: ['/incidents', entityId] };
+    case 'INTERVENTION':
+      return { commands: ['/interventions'], queryParams: { intervention: entityId } };
+    case 'RULE':
+      return { commands: ['/rules'], queryParams: { rule: entityId } };
+    default:
+      return ASSET_TYPES.includes(entityType) && hasRole(['administrateur']) ? { commands: ['/assets'] } : null;
   }
 }

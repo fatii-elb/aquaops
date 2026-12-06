@@ -35,6 +35,17 @@ x-java-service: &java-service
   # The services run as a non-root user and need no Linux capability.
   cap_drop: [ALL]
   security_opt: ["no-new-privileges:true"]
+  # Same HEALTHCHECK as the image (test, interval, timeout, retries kept), only
+  # a longer grace period: the 7 JVMs start together on the 8 GB test VM, and
+  # 60 s + 6 x 10 s was not always enough (NFR-08 runs of 03 and 06/12/2026):
+  # a dependency of simulator (service_healthy) was briefly "unhealthy", so
+  # "up" stopped with "dependency failed to start" and simulator stayed
+  # "Created", while the others turned healthy a few seconds later.
+  # A service is still "healthy" at its first successful check, and
+  # "unhealthy" if it does not answer within 180 s + 6 x 10 s.
+  # Checked by deploy/test/tests/test-compose-healthcheck.sh.
+  healthcheck:
+    start_period: 180s
   # Bounded logs: a test VM must not fill its disk with container logs.
   logging:
     driver: json-file
@@ -99,6 +110,10 @@ services:
       KAFKA_BOOTSTRAP_SERVERS: ${KAFKA_BOOTSTRAP_SERVERS:?KAFKA_BOOTSTRAP_SERVERS is required}
       # application.properties logs every SQL statement: too verbose here.
       SPRING_JPA_SHOW_SQL: "false"
+      # No SMTP relay is provisioned in this test stack.
+      MANAGEMENT_HEALTH_MAIL_ENABLED: "false"
+      # T-11: notifications API secured by Keycloak tokens (same issuer as detection).
+      KEYCLOAK_ISSUER_URI: ${KEYCLOAK_ISSUER_URI:?KEYCLOAK_ISSUER_URI is required}
 
   simulator:
     <<: *java-service

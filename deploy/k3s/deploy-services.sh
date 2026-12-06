@@ -56,7 +56,7 @@ HISTORY="${AQUAOPS_K3S_HISTORY:-$STATE_ROOT/k3s-deployments.jsonl}"
 SMOKE_ROUTES="
 /actuator/health 200
 /api/incidents 200
-/api/notifications/list 200
+/api/notifications/list 401
 /api/simulator/scenarios 200
 /api/telemetry/readings 400
 /api/assets/zones 401

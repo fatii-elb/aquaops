@@ -1,0 +1,22 @@
+{
+  "ruleId": "c0a80123-4567-489a-8abc-1234567890ac",
+  "version": 1,
+  "name": "Regle invalide",
+  "anomalyType": "LEAK_SUSPECTED",
+  "scope": {
+    "kind": "DEFAULT"
+  },
+  "conditionOperator": "AND",
+  "conditions": [
+    {
+      "metric": "PRESSURE",
+      "operator": "BETWEEN",
+      "value": 2.0,
+      "unit": "bar"
+    }
+  ],
+  "persistenceSeconds": 0,
+  "maxConditionSkewSeconds": 30,
+  "severity": "CRITICAL",
+  "enabled": true
+}

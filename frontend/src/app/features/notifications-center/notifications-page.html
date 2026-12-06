@@ -1,0 +1,181 @@
+<app-shell title="Notifications" active="notifications">
+  <div class="flex flex-col gap-space-xl p-space-xl lg:p-space-2xl">
+
+    <!-- A. En-tête opérationnel -->
+    <section class="flex flex-col justify-between gap-space-lg rounded-xl bg-surface-container-lowest p-space-xl shadow-sm lg:flex-row lg:items-center">
+      <div class="flex min-w-0 flex-col gap-space-2xs">
+        <span class="flex w-fit items-center gap-space-2xs rounded-full bg-primary-fixed px-space-sm py-space-2xs font-label-sm text-label-sm font-bold uppercase tracking-wider text-on-primary-fixed-variant">
+          <span class="material-symbols-outlined text-[14px]" aria-hidden="true">notifications</span>
+          Supervision opérationnelle
+        </span>
+        <h1 class="font-display-md text-display-md tracking-tight text-on-surface">Notifications</h1>
+        <p class="max-w-3xl font-body-md text-body-md text-on-surface-variant">
+          Suivez les anomalies détectées et les événements d'incidents à traiter, par criticité et par date, et gardez le fil des actions engagées.
+        </p>
+      </div>
+      <div class="flex shrink-0 flex-col items-start gap-space-xs lg:items-end">
+        <div class="flex flex-wrap items-center gap-space-sm">
+          <button type="button" data-testid="refresh" (click)="store.load()" [disabled]="store.loading()"
+            class="flex items-center gap-space-xs rounded-lg bg-surface-container-low px-space-md py-space-sm font-label-md text-label-md text-on-surface transition-colors hover:bg-surface-container disabled:opacity-60">
+            <span class="material-symbols-outlined text-[18px] {{ store.loading() ? 'animate-spin' : '' }}" aria-hidden="true">refresh</span>
+            Actualiser
+          </button>
+          <button type="button" data-testid="mark-all" (click)="store.markAllRead()" [disabled]="store.counts().unread === 0"
+            class="flex items-center gap-space-xs rounded-lg bg-linear-to-r from-primary to-primary-container px-space-md py-space-sm font-label-md text-label-md text-on-primary shadow-sm transition-all hover:brightness-105 active:scale-[0.98] disabled:opacity-50">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">done_all</span>
+            Tout marquer comme lu
+          </button>
+        </div>
+        <p class="flex flex-wrap items-center gap-x-space-sm font-label-sm text-label-sm text-secondary" aria-live="polite">
+          @if (store.connected()) {
+            <span class="flex items-center gap-space-2xs font-semibold text-tertiary" data-testid="live-on"><span class="h-2 w-2 rounded-full bg-tertiary" aria-hidden="true"></span>Temps réel connecté</span>
+          } @else {
+            <span class="flex items-center gap-space-2xs font-semibold text-amber-800" data-testid="live-off"><span class="h-2 w-2 rounded-full bg-amber-500" aria-hidden="true"></span>Temps réel interrompu</span>
+          }
+          @if (store.lastSync(); as synced) {
+            <span data-testid="last-sync">· dernière synchronisation {{ time(synced) }}</span>
+          }
+        </p>
+      </div>
+    </section>
+
+    <!-- Flux interrompu -->
+    @if (!store.connected()) {
+      <div role="status" data-testid="offline-banner" class="flex items-center gap-space-sm rounded-xl bg-amber-100 px-space-xl py-space-sm text-amber-900">
+        <span class="material-symbols-outlined text-[20px]" aria-hidden="true">sync_problem</span>
+        <p class="font-body-md text-body-md">
+          La connexion temps réel est interrompue : les notifications déjà chargées restent affichées.
+          @if (store.retryInMs(); as ms) { Nouvelle tentative dans {{ ms / 1000 }} s. } @else { Reconnexion automatique en cours. }
+        </p>
+      </div>
+    }
+
+    <!-- B. Indicateurs -->
+    <section class="grid grid-cols-2 gap-space-lg xl:grid-cols-4" aria-label="Indicateurs">
+      <button type="button" data-kpi="total" (click)="applyKpi('total')" class="flex flex-col gap-space-sm rounded-xl bg-surface-container-lowest p-space-xl text-left shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md">
+        <span class="flex w-full items-center justify-between"><span class="font-label-sm text-label-sm font-bold uppercase tracking-widest text-secondary">Notifications</span><span class="flex h-9 w-9 items-center justify-center rounded-lg bg-primary-fixed text-primary"><span class="material-symbols-outlined text-[20px]" aria-hidden="true">inbox</span></span></span>
+        <span class="font-metric-value text-metric-value text-on-surface" data-testid="kpi-total">{{ store.counts().total }}</span>
+      </button>
+      <button type="button" data-kpi="unread" (click)="applyKpi('unread')" class="flex flex-col gap-space-sm rounded-xl p-space-xl text-left shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md {{ filters().tab === 'unread' ? 'bg-primary-fixed ring-1 ring-primary' : 'bg-surface-container-lowest' }}">
+        <span class="flex w-full items-center justify-between"><span class="font-label-sm text-label-sm font-bold uppercase tracking-widest text-secondary">Non lues</span><span class="flex h-9 w-9 items-center justify-center rounded-lg bg-primary-fixed text-primary"><span class="material-symbols-outlined text-[20px]" aria-hidden="true">mark_email_unread</span></span></span>
+        <span class="font-metric-value text-metric-value text-on-surface" data-testid="kpi-unread">{{ store.counts().unread }}</span>
+      </button>
+      <button type="button" data-kpi="critical" (click)="applyKpi('critical')" class="flex flex-col gap-space-sm rounded-xl p-space-xl text-left shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md {{ filters().severity === 'CRITICAL' ? 'bg-error-container/50 ring-1 ring-error' : 'bg-surface-container-lowest' }}">
+        <span class="flex w-full items-center justify-between"><span class="font-label-sm text-label-sm font-bold uppercase tracking-widest text-secondary">Critiques</span><span class="flex h-9 w-9 items-center justify-center rounded-lg bg-error-container text-error"><span class="material-symbols-outlined text-[20px]" aria-hidden="true">crisis_alert</span></span></span>
+        <span class="font-metric-value text-metric-value {{ store.counts().critical ? 'text-error' : 'text-on-surface' }}" data-testid="kpi-critical">{{ store.counts().critical }}</span>
+      </button>
+      <button type="button" data-kpi="read" (click)="applyKpi('read')" class="flex flex-col gap-space-sm rounded-xl p-space-xl text-left shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md {{ filters().tab === 'read' ? 'bg-primary-fixed ring-1 ring-primary' : 'bg-surface-container-lowest' }}">
+        <span class="flex w-full items-center justify-between"><span class="font-label-sm text-label-sm font-bold uppercase tracking-widest text-secondary">Lues</span><span class="flex h-9 w-9 items-center justify-center rounded-lg bg-primary-fixed text-primary"><span class="material-symbols-outlined text-[20px]" aria-hidden="true">drafts</span></span></span>
+        <span class="font-metric-value text-metric-value text-on-surface" data-testid="kpi-read">{{ store.counts().read }}</span>
+      </button>
+    </section>
+
+    <!-- C. Barre de filtres -->
+    <section class="flex flex-col gap-space-md rounded-xl bg-surface-container-lowest p-space-lg shadow-sm" aria-label="Recherche et filtres">
+      <div class="flex flex-wrap items-center gap-space-sm">
+        <label class="relative min-w-56 flex-1">
+          <span class="sr-only">Rechercher une notification</span>
+          <span class="material-symbols-outlined pointer-events-none absolute left-space-md top-1/2 -translate-y-1/2 text-[18px] text-secondary" aria-hidden="true">search</span>
+          <input type="search" data-testid="search" [value]="filters().query" (input)="setQuery($any($event.target).value)" placeholder="Rechercher : incident, zone, destinataire…"
+            class="w-full rounded-lg bg-surface-container-low py-space-sm pl-10 pr-space-md font-body-md text-body-md text-on-surface outline-none placeholder:text-secondary/70 focus:ring-1 focus:ring-primary" />
+        </label>
+        <div role="tablist" aria-label="Lecture" class="flex gap-space-2xs rounded-lg bg-surface-container-low p-space-2xs">
+          @for (t of [{ k: 'all', l: 'Toutes' }, { k: 'unread', l: 'Non lues' }, { k: 'read', l: 'Lues' }]; track t.k) {
+            <button type="button" role="tab" [attr.data-tab]="t.k" [attr.aria-selected]="filters().tab === t.k" (click)="setTab($any(t.k))"
+              class="rounded-md px-space-md py-space-xs font-label-md text-label-md transition-colors {{ filters().tab === t.k ? 'bg-primary text-on-primary shadow-sm' : 'text-on-surface-variant hover:bg-surface-container' }}">{{ t.l }}</button>
+          }
+        </div>
+        <select data-testid="filter-category" aria-label="Catégorie" (change)="setCategory($any($event.target).value)" class="rounded-lg bg-surface-container-low px-space-md py-space-sm font-body-md text-body-md text-on-surface outline-none focus:ring-1 focus:ring-primary">
+          <option value="" [selected]="!filters().category">Toutes les catégories</option>
+          @for (c of categories; track c[0]) { <option [value]="c[0]" [selected]="filters().category === c[0]">{{ c[1] }}</option> }
+        </select>
+        <select data-testid="filter-severity" aria-label="Criticité" (change)="setSeverity($any($event.target).value)" class="rounded-lg bg-surface-container-low px-space-md py-space-sm font-body-md text-body-md text-on-surface outline-none focus:ring-1 focus:ring-primary">
+          <option value="" [selected]="!filters().severity">Toutes les criticités</option>
+          @for (s of severities; track s[0]) { <option [value]="s[0]" [selected]="filters().severity === s[0]">{{ s[1] }}</option> }
+          <option value="unknown" [selected]="filters().severity === 'unknown'">Non précisée</option>
+        </select>
+        <select data-testid="filter-zone" aria-label="Zone" (change)="setZone($any($event.target).value)" class="rounded-lg bg-surface-container-low px-space-md py-space-sm font-body-md text-body-md text-on-surface outline-none focus:ring-1 focus:ring-primary">
+          <option value="" [selected]="filters().zoneId === null">Toutes les zones</option>
+          @for (z of zoneOptions(); track z.id) { <option [value]="z.id" [selected]="filters().zoneId === z.id">{{ z.name }}</option> }
+        </select>
+        <select data-testid="filter-period" aria-label="Période" (change)="setPeriod($any($event.target).value)" class="rounded-lg bg-surface-container-low px-space-md py-space-sm font-body-md text-body-md text-on-surface outline-none focus:ring-1 focus:ring-primary">
+          @for (p of periods; track p[0]) { <option [value]="p[0]" [selected]="filters().period === p[0]">{{ p[1] }}</option> }
+        </select>
+        <button type="button" data-testid="toggle-order" (click)="toggleOrder()" [attr.aria-label]="filters().order === 'desc' ? 'Tri : plus récentes d\'abord' : 'Tri : plus anciennes d\'abord'"
+          class="flex items-center gap-space-xs rounded-lg bg-surface-container-low px-space-md py-space-sm font-label-md text-label-md text-on-surface transition-colors hover:bg-surface-container">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">{{ filters().order === 'desc' ? 'arrow_downward' : 'arrow_upward' }}</span>
+          {{ filters().order === 'desc' ? 'Récentes' : 'Anciennes' }}
+        </button>
+      </div>
+      <div class="flex flex-wrap items-center gap-space-xs font-label-sm text-label-sm text-secondary">
+        @for (chip of chips(); track chip.key) {
+          <span class="flex items-center gap-space-2xs rounded-full bg-primary-fixed py-space-2xs pl-space-sm pr-space-2xs font-semibold text-on-primary-fixed-variant" data-testid="chip">
+            {{ chip.label }}
+            <button type="button" (click)="removeChip(chip.key)" [attr.aria-label]="'Retirer le filtre : ' + chip.label" class="flex h-5 w-5 items-center justify-center rounded-full hover:bg-primary/15">
+              <span class="material-symbols-outlined text-[14px]" aria-hidden="true">close</span>
+            </button>
+          </span>
+        }
+        <span class="ml-auto flex items-center gap-space-sm" aria-live="polite">
+          <span data-testid="result-count">{{ total() }} résultat{{ total() > 1 ? 's' : '' }}</span>
+          @if (active()) {
+            <button type="button" data-testid="reset-filters" (click)="resetFilters()" class="flex items-center gap-space-2xs font-label-md text-label-md text-primary hover:underline">
+              <span class="material-symbols-outlined text-[16px]" aria-hidden="true">filter_alt_off</span>Réinitialiser
+            </button>
+          }
+        </span>
+      </div>
+    </section>
+
+    <!-- Échec d'une action (lu / non lu, tout lire) -->
+    @if (store.actionError(); as err) {
+      <div role="alert" data-testid="action-error" class="flex items-center gap-space-md rounded-xl bg-error-container px-space-xl py-space-sm text-on-error-container">
+        <p class="font-body-md text-body-md">{{ err.message }}</p>
+      </div>
+    }
+
+    <!-- Erreur de chargement de l'historique -->
+    @if (store.error(); as err) {
+      @if (store.items().length > 0) {
+        <div role="alert" data-testid="history-error" class="flex items-center justify-between gap-space-md rounded-xl bg-error-container px-space-xl py-space-sm text-on-error-container">
+          <p class="font-body-md text-body-md">{{ err.message }} Les notifications déjà chargées restent affichées.</p>
+          @if (err.retryable) { <button type="button" (click)="store.load()" class="rounded-lg bg-surface-container-lowest px-space-md py-space-xs font-label-md text-label-md text-error shadow-sm">Réessayer</button> }
+        </div>
+      }
+    }
+
+    <!-- D et E. Boîte de réception et panneau de détail -->
+    <section class="grid grid-cols-1 items-start gap-space-lg lg:grid-cols-[minmax(340px,5fr)_7fr]">
+      <div class="flex flex-col overflow-hidden rounded-xl bg-surface-container-lowest shadow-sm" data-testid="inbox">
+        @if (!store.loaded() && store.loading() && store.items().length === 0) {
+          <div class="pt-space-lg"><app-state-block kind="loading" [rows]="6" /></div>
+        } @else if (store.error() && store.items().length === 0) {
+          <div class="pt-space-lg"><app-state-block kind="error" [message]="store.error()!.message" [retryable]="store.error()!.retryable" (retry)="store.load()" /></div>
+        } @else if (total() === 0 && !active()) {
+          <app-state-block kind="empty" icon="notifications_off" title="Aucune notification" message="Aucun événement n'a été reçu pour le moment. Les nouvelles notifications apparaîtront ici en temps réel." />
+        } @else if (total() === 0) {
+          <app-state-block kind="empty" icon="search_off" title="Aucun résultat" message="Aucune notification ne correspond à la recherche ou aux filtres.">
+            <button type="button" (click)="resetFilters()" class="font-label-md text-label-md text-primary hover:underline">Réinitialiser les filtres</button>
+          </app-state-block>
+        } @else {
+          <app-notification-list [groups]="groups()" [selectedKey]="selectedKey()" [now]="now()" [zoneName]="zoneName"
+            (selected)="select($event)" (toggleRead)="toggleRead($event)" (move)="move($event)" />
+          <app-pagination [page]="page()" [size]="pageSize()" [total]="total()" [sizes]="pageSizes" (pageChange)="setPage($event)" (sizeChange)="setPageSize($event)" />
+        }
+      </div>
+
+      <div class="{{ selected() ? 'fixed inset-0 z-[60] overflow-y-auto bg-surface-container-lowest lg:static lg:z-auto lg:overflow-visible lg:rounded-xl lg:shadow-sm' : 'hidden lg:block' }}" data-testid="detail-pane">
+        @if (selected(); as sel) {
+          <app-notification-detail [item]="sel" [related]="related()" [zoneName]="sel.zoneId !== null ? zoneName(sel.zoneId) : null" [now]="now()"
+            (closed)="closeDetail()" (toggleRead)="toggleRead($event)" (selectRelated)="select($event)" />
+        } @else {
+          <div class="flex flex-col items-center gap-space-sm rounded-xl bg-surface-container-lowest px-space-xl py-space-2xl text-center shadow-sm" data-testid="no-selection">
+            <span class="flex h-14 w-14 items-center justify-center rounded-full bg-primary-fixed text-primary"><span class="material-symbols-outlined text-[28px]" aria-hidden="true">touch_app</span></span>
+            <h2 class="font-headline-md text-headline-md text-on-surface">Sélectionnez une notification</h2>
+            <p class="max-w-sm font-body-md text-body-md text-on-surface-variant">Le détail, l'incident lié et son historique s'afficheront ici. Navigation au clavier : flèches haut et bas.</p>
+          </div>
+        }
+      </div>
+    </section>
+  </div>
+</app-shell>

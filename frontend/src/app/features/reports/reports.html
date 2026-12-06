@@ -75,14 +75,24 @@
         </div>
         <div class="flex flex-col gap-space-2xs rounded-xl bg-surface-container-lowest p-space-xl shadow-sm">
           <span class="font-label-md text-label-md text-secondary">Temps moyen de résolution</span>
-          <span class="font-metric-value text-metric-value text-on-surface" data-testid="kpi-resolution">{{ duration(indicators().meanResolutionMs) }}</span>
-          <span class="font-body-sm text-body-sm text-on-surface-variant">Calculé jusqu'à la dernière mise à jour de l'incident.</span>
+          <span class="font-metric-value text-metric-value text-on-surface" data-testid="kpi-resolution">{{ duration(meanResolutionMs()) }}</span>
+          <span class="font-body-sm text-body-sm text-on-surface-variant" data-testid="kpi-resolution-note">{{ meanIsExact() ? "Du signalement au passage à « Résolu » (historique de l'incident)." : "Calculé jusqu'à la dernière mise à jour de l'incident." }}</span>
         </div>
         <div class="flex flex-col gap-space-2xs rounded-xl bg-surface-container-lowest p-space-xl shadow-sm">
           <span class="font-label-md text-label-md text-secondary">Interventions terminées</span>
           <span class="font-metric-value text-metric-value text-on-surface" data-testid="kpi-interventions">{{ indicators().interventionsDone ?? '—' }}</span>
           @if (indicators().interventionsDone === null) {
             <span class="font-body-sm text-body-sm text-on-surface-variant">Service des interventions indisponible.</span>
+          }
+        </div>
+      </section>
+
+      <section aria-label="Anomalies" class="report-block">
+        <div class="flex flex-col gap-space-2xs rounded-xl bg-surface-container-lowest p-space-xl shadow-sm sm:max-w-sm">
+          <span class="font-label-md text-label-md text-secondary">Anomalies ouvertes en ce moment</span>
+          <span class="font-metric-value text-metric-value text-on-surface" data-testid="kpi-anomalies">{{ openAnomalies() ?? '—' }}</span>
+          @if (openAnomalies() === null) {
+            <span class="font-body-sm text-body-sm text-on-surface-variant">Service de détection indisponible.</span>
           }
         </div>
       </section>
