@@ -23,8 +23,9 @@ import tools.jackson.databind.json.JsonMapper;
  * activation, restauration et historique.
  *
  * Chaque ecriture cree, dans la meme transaction, une version immuable (instantane, differences, auteur, motif, date)
- * et un evenement d'audit transmis a Kafka apres validation de la transaction. Le moteur de detection lit les memes
- * tables : une modification est donc prise en compte sans redeploiement.
+ * et un evenement d'audit transmis a Kafka apres validation de la transaction. Le moteur de detection ne lit pas ces
+ * tables mais detection_rule : EngineRuleSync y recopie la regle dans la meme transaction, et le moteur la prend en
+ * compte au plus tard a son prochain rechargement (10 s), sans redeploiement.
  */
 @Service
 public class RuleAdminService {
