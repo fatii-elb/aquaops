@@ -77,10 +77,11 @@ locals {
       ingress     = false
     }
     incidents = {
-      memory      = ["384Mi", "640Mi"]
-      cpu_limit   = "1"
-      env         = { INCIDENTS_DB_URL = "jdbc:postgresql://$(DB_HOST):$(DB_PORT)/aquaops_incidents" }
-      from_config = ["DB_HOST", "DB_PORT", "KAFKA_BOOTSTRAP_SERVERS", "EUREKA_ENABLED", "EUREKA_URL"]
+      memory    = ["384Mi", "640Mi"]
+      cpu_limit = "1"
+      env       = { INCIDENTS_DB_URL = "jdbc:postgresql://$(DB_HOST):$(DB_PORT)/aquaops_incidents" }
+      # KEYCLOAK_ISSUER_URI: API secured by Keycloak JWTs since T-13 (3705bde).
+      from_config = ["DB_HOST", "DB_PORT", "KAFKA_BOOTSTRAP_SERVERS", "KEYCLOAK_ISSUER_URI", "EUREKA_ENABLED", "EUREKA_URL"]
       db          = true
       ingress     = false
     }
