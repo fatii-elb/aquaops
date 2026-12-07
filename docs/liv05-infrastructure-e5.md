@@ -125,8 +125,9 @@ uniquement depuis `main`, uniquement si Trivy est bloquant
 
 **Déploiement automatique de test : actuellement désactivé.**
 `DEPLOY_TEST: 'off'` sur `main` depuis la PR #210 (`ff44170`), pour que
-l'équipe fusionne sans modifier les conteneurs de la VM. Vérifié : run Images
-47667200947 (commit `91fcf3a`), job « Deploy to test VM » **Skipped**.
+l'équipe fusionne sans modifier les conteneurs de la VM. Vérifié : runs Images
+47667200947 (`91fcf3a`) et 47710297259 (`e47b222`, 06/12, publication GHCR
+réussie), job « Deploy to test VM » **Skipped**.
 Le wrapper refuse en plus tout commit dont `publish.yml` ne dit pas `'on'`.
 
 ---
@@ -145,7 +146,11 @@ Le wrapper refuse en plus tout commit dont `publish.yml` ne dit pas `'on'`.
   - sur k3s, `detection`, `incidents` et `notifications` ne recevaient pas
     `EUREKA_ENABLED` / `EUREKA_URL` ; `rc11` ne routait que `assets` par
     Eureka : corrigé, les 6 routes passent par `lb://` avec les images
-    `ff44170` (branche `feature/SCRUM-56-eureka-all-routes`).
+    `e47b222` (branche `feature/SCRUM-56-eureka-all-routes`) ;
+  - même branche : depuis T-13 (`3705bde`), l'API `incidents` valide les
+    jetons Keycloak, mais ni `deploy/test/compose.yml` ni Terraform ne lui
+    passaient `KEYCLOAK_ISSUER_URI` (repli sur `localhost:8180`, injoignable
+    depuis un conteneur) : ajouté, comme pour `detection`.
 
 ### Scénario arrêt / redémarrage
 
@@ -249,7 +254,7 @@ Procédure complète : [deploy/terraform/README.md](../deploy/terraform/README.m
 ```bash
 export KUBE_CONFIG_PATH=~/.kube/aquaops-k3s.yaml
 kubectl get ns aquaops -o jsonpath='{.metadata.uid}'; echo           # 0. UID du namespace de test, à noter
-deploy/k3s/import-images.sh ff441705fd1812451de0a7949a4d5fd01d23ec5e   # images de rc11.tfvars (GHCR)
+deploy/k3s/import-images.sh e47b2220a45bfb3b5b90a0cb526c91ef7875c3f3   # images de rc11.tfvars (GHCR)
 deploy/terraform/tf.sh environment rc11 apply -auto-approve            # 1. état de départ
 time AQUAOPS_CONFIRM_DESTROY=rc11 deploy/terraform/tf.sh environment rc11 destroy -auto-approve  # 2.
 time deploy/terraform/tf.sh environment rc11 apply -auto-approve       # 3. reconstruction
@@ -271,7 +276,10 @@ pas encore une preuve NFR-09 (le README le dit aussi).
 | --- | --- | --- | --- | --- |
 | Déploiement automatique de test (NFR-08) | VM AquaOps-Test, runner `aquaops-e5-test-02` | `fffbcdc` | SUCCESS : 7 services Java healthy en 44 s, simulator démarré automatiquement, passerelle UP, déploiement 436 s ; **push → sain 1290 s > 1200 s** | run Images 47659857585 (tentative 2 : « Build telemetry » avait échoué en 13 s au `mvnw package` de la tentative 1 et a été relancé) |
 | Déploiement automatique de test | VM | `cb54e6b` | SUCCESS, 104 s (2/12, 18:31 UTC) | `history.log` de la VM |
-| Déploiement désactivé | GitHub Actions | `91fcf3a` | « Deploy to test VM » Skipped | run Images 47667200947 |
+| Déploiement désactivé | GitHub Actions | `91fcf3a`, `e47b222` | « Deploy to test VM » Skipped ; publication GHCR réussie (`e47b222`) | runs Images 47667200947, 47710297259 |
+| Configuration de déploiement (branche Eureka, rebasée sur `e47b222`) | local, Terraform 1.17.3, Compose 5.5.1, images Trivy/Checkov de la CI | `265b3ee` | `fmt -check` et `validate` OK ; `compose config` OK, `incidents` reçoit `KEYCLOAK_ISSUER_URI` ; `test-compose-healthcheck.sh` OK ; Trivy config 0 CRITICAL ; Checkov code 0, Terraform 190 réussis / 0 échec | branche `feature/SCRUM-56-eureka-all-routes` |
+| Bail Eureka 15 s (incidents) | local, `mvnw test` | `07dafbe` (rebasée sur `e47b222`) | 187 tests, 0 échec, 1 ignoré | branche `fix/eureka-lease-incidents-notifications` |
+| Job `sca-npm` (rebasé sur `e47b222`) | local, image Trivy de la CI | `ec03113` | lockfile réel : 63 paquets, 0 CRITICAL, code 0 ; avec minimist 1.2.5 : code 1 | branche `feature/TECH-sca-frontend-npm` |
 | Analyses SCA et IaC | GitHub Actions | `ff44170` | Dependency-Check, Trivy jars, IaC : success | run Security 47665270284 ; planifié 46449864644 (30/11) |
 | Terraform statique | local, Terraform 1.17.3 (Docker) | `b44bde4` | `fmt -check` et `validate` OK (2 piles) ; sur `main`, `fmt -check` échouait (`environment/main.tf`) | branche `feature/SCRUM-56-eureka-all-routes` |
 | IaC | local, images de la CI | `b44bde4` | Trivy config : 0 CRITICAL (4 HIGH, 10 MEDIUM, 10 LOW) ; Checkov : Terraform 190 réussis, 0 échec ; aucun contrôle bloquant | idem |
@@ -292,6 +300,7 @@ pas encore une preuve NFR-09 (le README le dit aussi).
 | zap-frontend en échec sur les PR | contrôle `grep -q "1.30.7"` alors qu'Alpine installe 1.30.8 | contrôle numérique 1.30.x ≥ 7 (`frontend/nginx/check-nginx-version.sh`) |
 | push → sain 1290 s | « Build telemetry » : coupure réseau au `mvnw package` (seul le téléchargement avait 3 tentatives) | 3 tentatives aussi pour `package` (branche `fix/nfr08-java-build-retry`, non poussée) |
 | `terraform fmt -check` en échec sur `main` | alignement cassé dans `environment/main.tf` | `terraform fmt` (branche Eureka) |
+| `incidents` refuserait tout jeton une fois déployé (VM, k3s) | T-13 lit `KEYCLOAK_ISSUER_URI`, que le déploiement ne passait pas | variable ajoutée dans `compose.yml` et Terraform (branche Eureka) |
 
 ## 10. Critères d'acceptation (Sprint 5-6, E5)
 
@@ -306,7 +315,7 @@ pas encore une preuve NFR-09 (le README le dit aussi).
 | SCRUM-56 | `terraform apply` crée l'environnement ; tous les pods prêts | PARTIEL | bac à sable uniquement |
 | SCRUM-56 | un commit sur `main` déploie sur k3s sans action manuelle | BLOQUÉ | `k3s-deploy.yml` manuel par choix ; activation = décision explicite |
 | SCRUM-56 / RC-11 | destruction puis recréation sans action manuelle | PARTIEL | bac à sable : 54 s / 310 s ; non exécuté sur l'hôte réel |
-| LIV-05 | guide de déploiement, schéma, documentation assemblée | PASS (ce document), relecture par l'équipe à faire | — |
+| LIV-05 | guide de déploiement, schéma, documentation assemblée | PARTIEL | document complet ; critère « un membre suit le guide sans aide » à faire par le relecteur (E1) |
 | NFR-08 (prérequis) | commit sur `main` déployé et sain en moins de 1200 s | ÉCART | fonctionnement prouvé (`fffbcdc`) ; 1290 s mesurées |
 
 ## 11. Limites et éléments non validés
