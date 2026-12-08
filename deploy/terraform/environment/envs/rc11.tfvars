@@ -61,9 +61,10 @@ ghcr_pull_secret = false
 # Full infrastructure in the disposable environment (RC-11).
 infrastructure_enabled = true
 
-# Built from services/eureka-server at commit b496543, scanned (Trivy, no
-# CRITICAL) and imported into k3s: see README, "Image Eureka".
-eureka_image = "localhost/aquaops/eureka-server:b496543"
+# Built from services/eureka-server at its last commit (5c154af, 24/11/2026:
+# no HIGH nor CRITICAL), scanned (Trivy) and imported into k3s: see README,
+# "Image Eureka" (the tag must equal git log -1 --format=%h -- services/eureka-server).
+eureka_image = "localhost/aquaops/eureka-server:5c154af"
 
 # The 7 services: images of this commit of main (e47b222, Images run
 # 47710297259: built, Trivy-blocked, published to GHCR with the full SHA tag),
