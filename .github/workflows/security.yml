@@ -14,6 +14,11 @@
 #                  pull requests (secrets are not given to fork PRs), and an
 #                  absent key or a failed NVD update FAILS the job: an
 #                  incomplete scan is never a pass.
+#   sca-npm        the frontend's npm dependencies (frontend/package-lock.json,
+#                  production packages: what the Angular build ships), Trivy:
+#                  fixable CRITICAL blocks. Until then no job read them: the
+#                  frontend image only holds the built files, so its image
+#                  scan never sees the npm packages.
 #
 # Safety: GitHub-hosted runners only, read-only token, no deployment, no
 # push. Tools pinned by version AND digest; actions by commit SHA.
@@ -171,6 +176,53 @@ jobs:
           path: |
             sca/sca-trivy.json
             sca/sca-trivy.txt
+          retention-days: 30
+
+  # ---------------------------------------------------------------------------
+  # Frontend npm dependencies. Same Trivy image and same rule as sca-trivy:
+  # fixable CRITICAL blocks, HIGH and below reported. Runs on pull requests
+  # too (no secret needed).
+  sca-npm:
+    name: SCA (Trivy, frontend npm)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Trivy, full report (HIGH and CRITICAL)
+        run: |
+          mkdir -p sca
+          docker run --rm -v "$PWD/frontend:/fe:ro" -v "$PWD/sca:/sca" "$TRIVY_IMAGE" fs --quiet \
+            --scanners vuln --list-all-pkgs --severity HIGH,CRITICAL --format json \
+            --output /sca/sca-npm.json /fe/package-lock.json
+          docker run --rm -v "$PWD/sca:/sca" "$TRIVY_IMAGE" convert --format table /sca/sca-npm.json \
+            | tee sca/sca-npm.txt
+
+      # A scan that read no package is a failed scan, not a clean one
+      # (63 production packages measured on 06/12/2026).
+      - name: Completeness check
+        run: |
+          set -euo pipefail
+          pkgs="$(jq '[.Results[]? | select(.Type == "npm") | .Packages[]?] | length' sca/sca-npm.json)"
+          [ "$pkgs" -ge 20 ] || { echo "::error::only $pkgs npm packages read from frontend/package-lock.json: incomplete scan"; exit 1; }
+          echo "scan complete: $pkgs npm packages"
+
+      - name: Trivy, fixable CRITICAL blocks
+        run: |
+          docker run --rm -v "$PWD/frontend:/fe:ro" -v "$PWD/deploy/trivy:/cfg:ro" "$TRIVY_IMAGE" fs --quiet \
+            --scanners vuln --ignorefile /cfg/.trivyignore --severity CRITICAL --ignore-unfixed \
+            --exit-code 1 /fe/package-lock.json
+
+      - name: Upload SCA report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: sca-npm
+          path: |
+            sca/sca-npm.json
+            sca/sca-npm.txt
           retention-days: 30
 
   # ---------------------------------------------------------------------------
