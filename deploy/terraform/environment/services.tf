@@ -67,18 +67,21 @@ locals {
     # Since PR #116: anomalies stored in PostgreSQL (JPA) and an API secured
     # by Keycloak JWTs (same issuer as assets).
     detection = {
-      memory      = ["384Mi", "640Mi"]
-      cpu_limit   = "1"
-      env         = { DETECTION_DB_URL = "jdbc:postgresql://$(DB_HOST):$(DB_PORT)/aquaops_detection" }
-      from_config = ["DB_HOST", "DB_PORT", "KAFKA_BOOTSTRAP_SERVERS", "KEYCLOAK_ISSUER_URI"]
+      memory    = ["384Mi", "640Mi"]
+      cpu_limit = "1"
+      env       = { DETECTION_DB_URL = "jdbc:postgresql://$(DB_HOST):$(DB_PORT)/aquaops_detection" }
+      # EUREKA_*: registration, so the gateway can route through lb:// (without
+      # EUREKA_URL the client would try localhost:8761 inside the pod).
+      from_config = ["DB_HOST", "DB_PORT", "KAFKA_BOOTSTRAP_SERVERS", "KEYCLOAK_ISSUER_URI", "EUREKA_ENABLED", "EUREKA_URL"]
       db          = true
       ingress     = false
     }
     incidents = {
-      memory      = ["384Mi", "640Mi"]
-      cpu_limit   = "1"
-      env         = { INCIDENTS_DB_URL = "jdbc:postgresql://$(DB_HOST):$(DB_PORT)/aquaops_incidents" }
-      from_config = ["DB_HOST", "DB_PORT", "KAFKA_BOOTSTRAP_SERVERS"]
+      memory    = ["384Mi", "640Mi"]
+      cpu_limit = "1"
+      env       = { INCIDENTS_DB_URL = "jdbc:postgresql://$(DB_HOST):$(DB_PORT)/aquaops_incidents" }
+      # KEYCLOAK_ISSUER_URI: API secured by Keycloak JWTs since T-13 (3705bde).
+      from_config = ["DB_HOST", "DB_PORT", "KAFKA_BOOTSTRAP_SERVERS", "KEYCLOAK_ISSUER_URI", "EUREKA_ENABLED", "EUREKA_URL"]
       db          = true
       ingress     = false
     }
@@ -90,7 +93,7 @@ locals {
         SPRING_JPA_SHOW_SQL  = "false"
       }
       # T-11 : API des notifications protegee par Keycloak (meme issuer que detection)
-      from_config = ["DB_HOST", "DB_PORT", "KAFKA_BOOTSTRAP_SERVERS", "KEYCLOAK_ISSUER_URI"]
+      from_config = ["DB_HOST", "DB_PORT", "KAFKA_BOOTSTRAP_SERVERS", "KEYCLOAK_ISSUER_URI", "EUREKA_ENABLED", "EUREKA_URL"]
       db          = true
       ingress     = false
     }
