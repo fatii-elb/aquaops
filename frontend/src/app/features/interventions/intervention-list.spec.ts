@@ -9,12 +9,12 @@ const planned = { id: 3, incidentId: 7, team: null, assignedTo: null, status: 'P
 describe('InterventionList', () => {
   let http: HttpTestingController;
 
-  function create(canManage: boolean, closed = false) {
+  function create(roles: string[], closed = false) {
     TestBed.configureTestingModule({
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
-        { provide: AuthService, useValue: { username: 'tech1', hasAnyRole: () => canManage } },
+        { provide: AuthService, useValue: { username: 'tech1', hasAnyRole: (wanted: string[]) => wanted.some((r) => roles.includes(r)) } },
       ],
     });
     http = TestBed.inject(HttpTestingController);
@@ -28,26 +28,33 @@ describe('InterventionList', () => {
   }
 
   it('superviseur : voit Créer et Affecter', () => {
-    const el: HTMLElement = create(true).nativeElement;
+    const el: HTMLElement = create(['superviseur']).nativeElement;
     expect(el.querySelector('[data-testid="create-intervention"]')).not.toBeNull();
     expect(el.querySelector('[data-testid="assign-intervention"]')).not.toBeNull();
     expect(el.querySelector('[data-testid="intervention-status"]')?.textContent).toContain('Planifiée');
   });
 
-  it('autre utilisateur : ne voit ni Créer ni Affecter, mais voit Démarrer', () => {
-    const el: HTMLElement = create(false).nativeElement;
+  it('technicien : ne voit ni Créer ni Affecter, mais voit Démarrer', () => {
+    const el: HTMLElement = create(['technicien']).nativeElement;
     expect(el.querySelector('[data-testid="create-intervention"]')).toBeNull();
     expect(el.querySelector('[data-testid="assign-intervention"]')).toBeNull();
     expect(el.querySelector('[data-testid="advance-intervention"]')).not.toBeNull();
   });
 
+  it('opérateur : aucune action (ni Créer, ni Affecter, ni Démarrer)', () => {
+    const el: HTMLElement = create(['operateur']).nativeElement;
+    expect(el.querySelector('[data-testid="create-intervention"]')).toBeNull();
+    expect(el.querySelector('[data-testid="assign-intervention"]')).toBeNull();
+    expect(el.querySelector('[data-testid="advance-intervention"]')).toBeNull();
+  });
+
   it('incident clos : pas de bouton Créer', () => {
-    const el: HTMLElement = create(true, true).nativeElement;
+    const el: HTMLElement = create(['superviseur'], true).nativeElement;
     expect(el.querySelector('[data-testid="create-intervention"]')).toBeNull();
   });
 
   it('Démarrer envoie PUT IN_PROGRESS ; un 403 affiche le message de refus', () => {
-    const fixture = create(false);
+    const fixture = create(['technicien']);
     const el: HTMLElement = fixture.nativeElement;
     (el.querySelector('[data-testid="advance-intervention"]') as HTMLButtonElement).click();
     const req = http.expectOne('/api/assets/interventions/3/status');

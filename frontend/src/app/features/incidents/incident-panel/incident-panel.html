@@ -113,7 +113,8 @@
   </section>
 
    <!-- Interventions -->
-  <app-intervention-list [incidentId]="inc.id" [incidentClosed]="inc.status === 'CLOSED'" />
+  <!-- Interventions : masquées pour les rôles qui n'y ont pas accès (opérateur) ; le serveur refuserait la liste (403). -->
+  <app-intervention-list *appCanAccess="'interventions'" [incidentId]="inc.id" [incidentClosed]="inc.status === 'CLOSED'" />
 
   <!-- Chronologie -->
   <section class="flex flex-col gap-space-md rounded-xl bg-surface-container-lowest p-space-xl shadow-sm">

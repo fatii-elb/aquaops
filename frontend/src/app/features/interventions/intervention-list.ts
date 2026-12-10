@@ -1,5 +1,6 @@
 import { Component, effect, inject, input, signal, untracked } from '@angular/core';
 import { AuthService } from '../../core/auth.service';
+import { INTERVENTION_STATUS_ROLES } from '../../core/permissions';
 import { errorMessage } from '../incidents/incident-api';
 import { formatDateTime } from '../incidents/incident-rules';
 import { InterventionApi } from './intervention-api';
@@ -34,8 +35,9 @@ export class InterventionList {
     return this.auth.hasAnyRole(['superviseur', 'administrateur']);
   }
 
+  /** Démarrer / Terminer : technicien, superviseur, administrateur (même règle que le serveur). Masqué sinon. */
   protected next(item: Intervention): InterventionStatus | null {
-    return nextStatus(item.status);
+    return this.auth.hasAnyRole([...INTERVENTION_STATUS_ROLES]) ? nextStatus(item.status) : null;
   }
 
   protected load(id: number): void {
@@ -57,7 +59,7 @@ export class InterventionList {
     this.run(this.api.assign(item.id, { team: team.trim(), assignedTo: assignedTo.trim() || null }), 'Affectation impossible.');
   }
 
-  /** Le bouton est visible pour tous : un autre utilisateur reçoit le 403 du serveur, affiché ici. */
+  /** Le serveur reste juge : un 403 éventuel est affiché ici. */
   protected advance(item: Intervention): void {
     const status = nextStatus(item.status);
     if (status) {

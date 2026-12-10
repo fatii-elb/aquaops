@@ -8,7 +8,7 @@ import { EVENT_SOURCE_FACTORY } from '../notification-stream';
 import { AppShell } from './app-shell';
 
 describe('AppShell : liens des pages d\'attente (FE-6)', () => {
-  it('Télémétrie, Rapports, Tableau de bord et Incidents sont des liens pour tous les rôles', () => {
+  it('Tableau de bord, Incidents, Alertes et Notifications sont des liens pour tous les rôles', () => {
     TestBed.configureTestingModule({
       imports: [AppShell],
       providers: [
@@ -22,9 +22,12 @@ describe('AppShell : liens des pages d\'attente (FE-6)', () => {
     const fixture = TestBed.createComponent(AppShell);
     fixture.detectChanges();
     const el: HTMLElement = fixture.nativeElement;
-    // /observability n'est plus dans cette liste : FE-11 la réserve à superviseur et administrateur.
-    for (const href of ['/telemetry', '/reports', '/dashboard', '/incidents']) {
+    // Télémétrie, Rapports et Observabilité ont un guard de rôle : ils ne sont plus proposés à un rôle sans droit.
+    for (const href of ['/dashboard', '/incidents', '/alerts', '/notifications']) {
       expect(el.querySelector(`nav a[href="${href}"]`), href).not.toBeNull();
+    }
+    for (const href of ['/telemetry', '/reports', '/observability']) {
+      expect(el.querySelector(`nav a[href="${href}"]`), href).toBeNull();
     }
   });
 
