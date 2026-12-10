@@ -2,15 +2,16 @@ import { Component, inject, input, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { NotificationToasts } from '../../features/notifications/notification-toasts';
 import { AuthService } from '../auth.service';
+import { PageKey, canAccessPage, roleLabel } from '../permissions';
 import { NotificationStream } from '../notification-stream';
 import { NotificationCenterStore } from '../../features/notifications-center/notification-center.store';
 
 interface NavItem {
   key: string;
+  page: PageKey;
   icon: string;
   label: string;
   link?: string;
-  roles?: string[];
 }
 
 /** Cadre commun des pages : menu à gauche, barre du haut (état du temps réel, cloche), contenu au centre. */
@@ -35,24 +36,30 @@ export class AppShell {
   protected readonly userName = this.auth.username || 'Utilisateur';
   protected readonly bellOpen = signal(false);
 
-  /** Même menu, même ordre et mêmes droits que le tableau de bord. */
+  /** Même menu et même ordre que le tableau de bord. Les droits viennent de PAGE_ROLES (les mêmes que les guards). */
   private readonly allNav: NavItem[] = [
-    { key: 'dashboard', icon: 'grid_view', label: 'Tableau de bord', link: '/dashboard' },
-    { key: 'assets', icon: 'hub', label: 'Réseau & Actifs', link: '/assets', roles: ['administrateur'] },
-    { key: 'thresholds', icon: 'tune', label: 'Seuils par zone', link: '/thresholds', roles: ['administrateur'] },
-    { key: 'rules', icon: 'rule', label: 'Règles de détection', link: '/rules', roles: ['superviseur', 'administrateur'] },
-    { key: 'telemetry', icon: 'sensors', label: 'Télémétrie & Capteurs', link: '/telemetry' },
-    { key: 'alerts', icon: 'warning', label: 'Alertes & Anomalies', link: '/alerts' },
-    { key: 'notifications', icon: 'notifications', label: 'Notifications', link: '/notifications' },
-    { key: 'incidents', icon: 'emergency', label: 'Incidents', link: '/incidents' },
-    { key: 'interventions', icon: 'engineering', label: 'Interventions', link: '/interventions', roles: ['technicien', 'superviseur', 'administrateur'] },
-    { key: 'reports', icon: 'analytics', label: 'Rapports & Analyses', link: '/reports' },
-    { key: 'observability', icon: 'monitor_heart', label: 'Observabilité', link: '/observability', roles: ['superviseur', 'administrateur'] },
-    { key: 'admin', icon: 'admin_panel_settings', label: 'Administration', link: '/administration', roles: ['administrateur'] },
-    { key: 'audit', icon: 'history', label: "Journal d'audit", link: '/audit', roles: ['superviseur', 'administrateur'] },
+    { key: 'dashboard', page: 'dashboard', icon: 'grid_view', label: 'Tableau de bord', link: '/dashboard' },
+    { key: 'assets', page: 'assets', icon: 'hub', label: 'Réseau & Actifs', link: '/assets' },
+    { key: 'thresholds', page: 'thresholds', icon: 'tune', label: 'Seuils par zone', link: '/thresholds' },
+    { key: 'rules', page: 'rules', icon: 'rule', label: 'Règles de détection', link: '/rules' },
+    { key: 'telemetry', page: 'telemetry', icon: 'sensors', label: 'Télémétrie & Capteurs', link: '/telemetry' },
+    { key: 'alerts', page: 'alerts', icon: 'warning', label: 'Alertes & Anomalies', link: '/alerts' },
+    { key: 'notifications', page: 'notifications', icon: 'notifications', label: 'Notifications', link: '/notifications' },
+    { key: 'incidents', page: 'incidents', icon: 'emergency', label: 'Incidents', link: '/incidents' },
+    { key: 'interventions', page: 'interventions', icon: 'engineering', label: 'Interventions', link: '/interventions' },
+    { key: 'reports', page: 'reports', icon: 'analytics', label: 'Rapports & Analyses', link: '/reports' },
+    { key: 'observability', page: 'observability', icon: 'monitor_heart', label: 'Observabilité', link: '/observability' },
+    { key: 'admin', page: 'administration', icon: 'admin_panel_settings', label: 'Administration', link: '/administration' },
+    { key: 'audit', page: 'audit', icon: 'history', label: "Journal d'audit", link: '/audit' },
   ];
 
-  protected readonly nav: NavItem[] = this.allNav.filter((item) => !item.roles || this.auth.hasAnyRole(item.roles));
+  private readonly hasAnyRole = (roles: string[]) => this.auth.hasAnyRole(roles);
+
+  /** Menu du rôle connecté : les pages non autorisées sont absentes (ni grisées, ni désactivées). */
+  protected readonly nav: NavItem[] = this.allNav.filter((item) => canAccessPage(item.page, this.hasAnyRole));
+
+  /** Rôle affiché sous le nom de l'utilisateur. */
+  protected readonly roleName = roleLabel(this.hasAnyRole);
 
   protected badge(): string {
     const n = this.center.unreadCount();

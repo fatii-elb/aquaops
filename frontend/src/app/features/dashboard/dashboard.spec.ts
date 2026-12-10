@@ -196,6 +196,45 @@ describe('Dashboard', () => {
 
   const q = (el: HTMLElement, id: string) => el.querySelector(`[data-testid="${id}"]`);
 
+  /** Rend le tableau de bord pour un rôle donné (les tuiles restent, les liens interdits disparaissent). */
+  async function createAs(role: string) {
+    TestBed.overrideProvider(AuthService, {
+      useValue: { username: role, hasAnyRole: (w: string[]) => w.includes(role), logout() {} },
+    });
+    return (await create()).nativeElement as HTMLElement;
+  }
+
+  it('administrateur : tuiles et raccourcis mènent vers Télémétrie, Actifs et Seuils', async () => {
+    const el = await createAs('administrateur');
+    expect(q(el, 'kpi-flow')?.getAttribute('href')).toBe('/telemetry');
+    expect(q(el, 'kpi-reservoirs')?.getAttribute('href')).toBe('/assets');
+    expect(q(el, 'kpi-sensors')?.getAttribute('href')).toContain('/telemetry');
+    expect(q(el, 'link-assets')).not.toBeNull();
+    expect(q(el, 'link-thresholds')).not.toBeNull();
+  });
+
+  it('opérateur : Télémétrie reste un lien, Actifs et Seuils sont masqués', async () => {
+    const el = await createAs('operateur');
+    expect(q(el, 'kpi-flow')?.getAttribute('href')).toBe('/telemetry');
+    expect(q(el, 'kpi-reservoirs')?.hasAttribute('href')).toBe(false);
+    expect(q(el, 'kpi-reservoirs')?.textContent).toContain('83%');
+    expect(q(el, 'link-assets')).toBeNull();
+    expect(q(el, 'link-thresholds')).toBeNull();
+    expect(el.querySelector('a[href^="/assets"], a[href^="/thresholds"]')).toBeNull();
+  });
+
+  it('technicien : aucun lien vers Télémétrie, Actifs ou Seuils, mais les indicateurs restent affichés', async () => {
+    const el = await createAs('technicien');
+    for (const id of ['kpi-flow', 'kpi-pressure', 'kpi-reservoirs', 'kpi-sensors']) {
+      expect(q(el, id), id).not.toBeNull();
+      expect(q(el, id)?.hasAttribute('href'), id).toBe(false);
+    }
+    expect(el.querySelector('a[href^="/telemetry"], a[href^="/assets"], a[href^="/thresholds"]')).toBeNull();
+    // Les pages ouvertes à tous restent accessibles depuis le tableau de bord.
+    expect(q(el, 'kpi-incidents')?.getAttribute('href')).toBe('/incidents?status=active');
+    expect(q(el, 'kpi-quality')?.getAttribute('href')).toContain('/alerts');
+  });
+
   it('affiche le chargement puis les KPI, les zones et les incidents du backend', async () => {
     const fixture = TestBed.createComponent(Dashboard);
     fixture.detectChanges();

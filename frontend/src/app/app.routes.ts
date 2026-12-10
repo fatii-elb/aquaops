@@ -5,7 +5,7 @@ import { Forbidden } from './features/forbidden/forbidden';
 import { Administration } from './features/administration/administration';
 import { Audit } from './features/audit/audit';
 import { RulesPage } from './features/rules/rules-page';
-import { authGuard, roleGuard } from './core/auth.guard';
+import { pageGuard } from './core/auth.guard';
 import { IncidentCenter } from './features/incidents/incident-center/incident-center';
 import { SensorList } from './features/telemetry/sensor-list';
 import { SensorHistory } from './features/telemetry/sensor-history';
@@ -28,20 +28,20 @@ import { ServiceStatusDataSource } from './features/observability/service-status
 
 export const routes: Routes = [
   { path: 'login', component: Login },
-  { path: 'dashboard', component: Dashboard, canActivate: [authGuard] },
-  { path: 'incidents', component: IncidentCenter, canActivate: [authGuard] },
-  { path: 'assets', component: AssetsPage, canActivate: [roleGuard('administrateur')] },
-  { path: 'alerts', component: AnomaliesPage, canActivate: [authGuard] },
-  { path: 'incidents/:id', component: IncidentCenter, canActivate: [authGuard] },
+  { path: 'dashboard', component: Dashboard, canActivate: [pageGuard('dashboard')] },
+  { path: 'incidents', component: IncidentCenter, canActivate: [pageGuard('incidents')] },
+  { path: 'assets', component: AssetsPage, canActivate: [pageGuard('assets')] },
+  { path: 'alerts', component: AnomaliesPage, canActivate: [pageGuard('alerts')] },
+  { path: 'incidents/:id', component: IncidentCenter, canActivate: [pageGuard('incidents')] },
   {
     path: 'telemetry',
     component: SensorList,
-    canActivate: [roleGuard('operateur', 'superviseur', 'administrateur')],
+    canActivate: [pageGuard('telemetry')],
   },
   {
     path: 'telemetry/:sensorId',
     component: SensorHistory,
-    canActivate: [roleGuard('operateur', 'superviseur', 'administrateur')],
+    canActivate: [pageGuard('telemetry')],
     providers: [
       {
         provide: AnomalyDataSource,
@@ -53,36 +53,36 @@ export const routes: Routes = [
     // Observabilité (FE-11) : superviseur et administrateur. Source 'mock' pour l'instant, 'api' plus tard.
     path: 'observability',
     component: Observability,
-    canActivate: [roleGuard('superviseur', 'administrateur')],
+    canActivate: [pageGuard('observability')],
     providers: [{ provide: ServiceStatusDataSource, useClass: MockServiceStatusDataSource }],
   },
   // Chargement différé : la page n'est téléchargée qu'à son ouverture
   {
     path: 'notifications',
     loadComponent: () => import('./features/notifications-center/notifications-page').then((m) => m.NotificationsPage),
-    canActivate: [authGuard],
+    canActivate: [pageGuard('notifications')],
   },
-  { path: 'thresholds', component: ThresholdsPage, canActivate: [roleGuard('administrateur')] },
-  { path: 'administration', component: Administration, canActivate: [roleGuard('administrateur')] },
-  { path: 'audit', component: Audit, canActivate: [roleGuard('superviseur', 'administrateur')] },
+  { path: 'thresholds', component: ThresholdsPage, canActivate: [pageGuard('thresholds')] },
+  { path: 'administration', component: Administration, canActivate: [pageGuard('administration')] },
+  { path: 'audit', component: Audit, canActivate: [pageGuard('audit')] },
   {
     // Règles de détection : opérateur (lecture seule), superviseur et administrateur. Le technicien est refusé.
     path: 'rules',
     component: RulesPage,
-    canActivate: [roleGuard('operateur', 'superviseur', 'administrateur')],
+    canActivate: [pageGuard('rules')],
   },
   {
     // Rapports & Analyses (FE-10, FE-13) : superviseur et administrateur. Source 'api' ou 'mock' : voir reports-data-source.ts.
     path: 'reports',
     component: Reports,
-    canActivate: [roleGuard('superviseur', 'administrateur')],
+    canActivate: [pageGuard('reports')],
     providers: [{ provide: ReportsDataSource, useClass: REPORTS_DATA_SOURCE_CONFIG.mode === 'api' ? ApiReportsDataSource : MockReportsDataSource }],
   },
   {
     // Interventions : technicien (les siennes), superviseur et administrateur (toutes). Autres rôles : /forbidden.
     path: 'interventions',
     component: InterventionsPage,
-    canActivate: [roleGuard('technicien', 'superviseur', 'administrateur')],
+    canActivate: [pageGuard('interventions')],
   },
   { path: 'forbidden', component: Forbidden },
   { path: '', pathMatch: 'full', redirectTo: 'login' },

@@ -70,7 +70,7 @@
           </div>
           <div class="flex flex-col truncate">
             <span class="truncate font-label-md text-label-md font-semibold text-on-surface leading-tight">{{ userName }}</span>
-            <span class="truncate font-label-sm text-label-sm text-secondary leading-tight">Superviseur réseau</span>
+            <span class="truncate font-label-sm text-label-sm text-secondary leading-tight" data-testid="user-role">{{ roleName }}</span>
           </div>
         </div>
         <button type="button" (click)="logout()" title="Déconnexion" aria-label="Déconnexion"

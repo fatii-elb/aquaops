@@ -178,4 +178,18 @@ describe('IncidentPanel', () => {
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('[data-testid="status"]')?.textContent).toContain('Confirmé');
   });
+
+  it('superviseur : le bloc Interventions est affiché', () => {
+    const el: HTMLElement = create().nativeElement;
+    expect(el.querySelector('[data-testid="interventions"]')).not.toBeNull();
+  });
+
+  it("opérateur : le bloc Interventions est masqué et la liste n'est pas demandée au serveur", () => {
+    // Le module est déjà créé (beforeEach) : on change le rôle de la doublure.
+    Object.assign(TestBed.inject(AuthService), { hasAnyRole: (w: string[]) => w.includes('operateur') });
+    const el: HTMLElement = create().nativeElement;
+    expect(el.querySelector('[data-testid="interventions"]')).toBeNull();
+    expect(el.querySelector('[data-testid="create-intervention"], [data-testid="advance-intervention"]')).toBeNull();
+    http.expectNone((r) => r.url.startsWith('/api/assets/interventions'));
+  });
 });

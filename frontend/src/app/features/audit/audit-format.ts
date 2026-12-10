@@ -1,3 +1,5 @@
+import { canAccessPage } from '../../core/permissions';
+
 const ACTIONS: Record<string, string> = {
   CREATE: 'Création',
   UPDATE: 'Modification',
@@ -89,10 +91,12 @@ export function entityLink(entityType: string, entityId: string | null, hasRole:
     case 'INCIDENT':
       return { commands: ['/incidents', entityId] };
     case 'INTERVENTION':
+      if (!canAccessPage('interventions', hasRole)) return null;
       return { commands: ['/interventions'], queryParams: { intervention: entityId } };
     case 'RULE':
+      if (!canAccessPage('rules', hasRole)) return null;
       return { commands: ['/rules'], queryParams: { rule: entityId } };
     default:
-      return ASSET_TYPES.includes(entityType) && hasRole(['administrateur']) ? { commands: ['/assets'] } : null;
+      return ASSET_TYPES.includes(entityType) && canAccessPage('assets', hasRole) ? { commands: ['/assets'] } : null;
   }
 }

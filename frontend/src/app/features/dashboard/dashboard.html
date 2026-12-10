@@ -152,7 +152,7 @@
       <section class="grid grid-cols-1 gap-space-md sm:grid-cols-2 lg:grid-cols-5" aria-label="Indicateurs clés">
 
         <!-- Débit total -->
-        <a routerLink="/telemetry" data-testid="kpi-flow"
+        <a [routerLink]="linkIfAllowed('telemetry', '/telemetry')" data-testid="kpi-flow"
           class="group relative flex flex-col justify-between overflow-hidden rounded-xl bg-surface-container-lowest p-space-lg shadow-sm transition-shadow hover:shadow-md">
           <div class="flex items-start justify-between">
             <div class="flex flex-col">
@@ -186,7 +186,7 @@
         </a>
 
         <!-- Pression moyenne -->
-        <a routerLink="/telemetry" data-testid="kpi-pressure"
+        <a [routerLink]="linkIfAllowed('telemetry', '/telemetry')" data-testid="kpi-pressure"
           class="group relative flex flex-col justify-between overflow-hidden rounded-xl bg-surface-container-lowest p-space-lg shadow-sm transition-shadow hover:shadow-md">
           <div class="flex items-start justify-between">
             <div class="flex flex-col">
@@ -219,7 +219,7 @@
         </a>
 
         <!-- Réservoirs : remplissage = niveau mesuré / hauteur utile -->
-        <a routerLink="/assets" data-testid="kpi-reservoirs"
+        <a [routerLink]="linkIfAllowed('assets', '/assets')" data-testid="kpi-reservoirs"
           class="group relative flex flex-col justify-between overflow-hidden rounded-xl bg-surface-container-lowest p-space-lg shadow-sm transition-shadow hover:shadow-md">
           <div class="flex items-start justify-between">
             <div class="flex flex-col">
@@ -434,13 +434,13 @@
 
           <div class="flex flex-wrap items-center justify-between gap-2 bg-surface-container-low/50 px-space-lg py-space-md font-label-sm text-label-sm text-secondary">
             <div class="flex flex-wrap items-center gap-space-lg">
-              <a routerLink="/telemetry" [queryParams]="incidentsQuery({ type: null, priority: null })" data-testid="kpi-sensors" class="hover:underline">
+              <a [routerLink]="linkIfAllowed('telemetry', '/telemetry')" [queryParams]="incidentsQuery({ type: null, priority: null })" data-testid="kpi-sensors" class="{{ linkIfAllowed('telemetry', '/telemetry') ? 'hover:underline' : '' }}">
                 Capteurs actifs : <strong class="text-on-surface">{{ fmt.count(kpis()?.activeSensors) }}/{{ fmt.count(kpis()?.totalSensors) }}</strong>
               </a>
               <span>Silencieux : <strong class="{{ (kpis()?.silentSensors ?? 0) > 0 ? 'text-amber-700' : 'text-on-surface' }}">{{ fmt.count(kpis()?.silentSensors) }}</strong></span>
               <span>Débit total : <strong class="text-on-surface">{{ fmt.num(totalFlow(), 0) }} m³/h</strong></span>
             </div>
-            <a routerLink="/assets" class="flex items-center gap-1 font-semibold text-primary hover:underline">
+            <a *appCanAccess="'assets'" routerLink="/assets" data-testid="link-assets" class="flex items-center gap-1 font-semibold text-primary hover:underline">
               Réseau &amp; actifs <span class="material-symbols-outlined text-[14px]">chevron_right</span>
             </a>
           </div>
@@ -662,7 +662,7 @@
               </ul>
             </div>
           }
-          <a routerLink="/thresholds" class="mt-space-md flex w-full items-center justify-center gap-1 rounded-xl bg-surface-container-low py-2 font-label-sm text-label-sm font-semibold text-primary transition-colors hover:bg-surface-container">
+          <a *appCanAccess="'thresholds'" routerLink="/thresholds" data-testid="link-thresholds" class="mt-space-md flex w-full items-center justify-center gap-1 rounded-xl bg-surface-container-low py-2 font-label-sm text-label-sm font-semibold text-primary transition-colors hover:bg-surface-container">
             Configurer les seuils d'alerte <span class="material-symbols-outlined text-[16px]">tune</span>
           </a>
         </section>

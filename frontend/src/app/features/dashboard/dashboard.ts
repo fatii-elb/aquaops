@@ -19,6 +19,8 @@ import {
 } from 'rxjs';
 import { loadAppConfig } from '../../core/app-config';
 import { AuthService } from '../../core/auth.service';
+import { CanAccessDirective } from '../../core/can-access.directive';
+import { PageKey, canAccessPage } from '../../core/permissions';
 import { AppShell } from '../../core/layout/app-shell';
 import { DashboardApi } from './data/dashboard-api';
 import {
@@ -70,14 +72,20 @@ const STATE_RANK: Record<ZoneState, number> = { CRITIQUE: 3, ALERTE: 2, INCONNU:
  */
 @Component({
   selector: 'app-dashboard',
-  imports: [AppShell, RouterLink, ZoneCards],
+  imports: [AppShell, RouterLink, ZoneCards, CanAccessDirective],
   templateUrl: './dashboard.html',
   host: { class: 'block' },
 })
 export class Dashboard {
   private readonly api = inject(DashboardApi);
   private readonly router = inject(Router);
-  protected readonly userName = inject(AuthService).username || 'Superviseur';
+  private readonly auth = inject(AuthService);
+  protected readonly userName = this.auth.username || 'Superviseur';
+
+  /** Lien vers une page si le rôle peut l'ouvrir, sinon null : la tuile reste affichée mais n'est plus un lien. */
+  protected linkIfAllowed(page: PageKey, link: string): string | null {
+    return canAccessPage(page, (roles) => this.auth.hasAnyRole(roles)) ? link : null;
+  }
   private readonly destroyRef = inject(DestroyRef);
   private readonly reload$ = new Subject<void>();
 
