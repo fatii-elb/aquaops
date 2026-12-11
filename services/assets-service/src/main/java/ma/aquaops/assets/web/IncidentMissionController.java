@@ -31,6 +31,7 @@ import org.springframework.web.server.ResponseStatusException;
 public class IncidentMissionController {
     private final InterventionRepository repo;
     private final AuditService audit;
+    private final ma.aquaops.assets.kafka.MissionNoticeQueue notices;
     private final UserManagementController directory;
     private final TransactionTemplate tx;
     private final JsonMapper json;
@@ -39,8 +40,9 @@ public class IncidentMissionController {
 
     public IncidentMissionController(InterventionRepository repo, AuditService audit,
             UserManagementController directory, PlatformTransactionManager transactions, JsonMapper json,
+            ma.aquaops.assets.kafka.MissionNoticeQueue notices,
             @Value("${AQUAOPS_INCIDENTS_URL:http://localhost:8084}") String incidentsUrl) {
-        this.repo = repo; this.audit = audit; this.directory = directory;
+        this.repo = repo; this.audit = audit; this.directory = directory; this.notices = notices;
         this.tx = new TransactionTemplate(transactions); this.json = json; this.incidentsUrl = incidentsUrl.replaceAll("/+$", "");
     }
 
@@ -52,7 +54,7 @@ public class IncidentMissionController {
     public synchronized MissionResult ensure(@PathVariable Long incidentId, @Valid @RequestBody MissionRequest request,
                                           JwtAuthenticationToken actor) {
         if (incidentId == null || incidentId < 1) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Incident invalide");
-        directory.requireTechnician(actor, request.technician());
+        String recipientId = directory.requireTechnician(actor, request.technician());
         String technician = request.technician();
         JsonNode incident = incidentRequest(incidentId, "GET", null, actor);
         String currentStatus = incident.path("status").asString("");
@@ -89,6 +91,7 @@ public class IncidentMissionController {
             if (item.team == null || item.team.isBlank()) item.team = "Maintenance hydraulique";
             Intervention saved = repo.saveAndFlush(item);
             audit.record("ASSIGN", "INTERVENTION", saved.id, "incident " + incidentId + ", technicien " + saved.assignedTo);
+            notices.enqueue(saved, actor.getToken().getClaimAsString("preferred_username"), recipientId);
             return saved;
         });
         return new MissionResult(incident, mission);

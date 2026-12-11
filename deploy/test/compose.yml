@@ -73,6 +73,7 @@ services:
       <<: *db-credentials
       HEALTHCHECK_PORT: "8082"
       ASSETS_DB_URL: jdbc:postgresql://${DB_HOST:?DB_HOST is required}:${DB_PORT:-5432}/aquaops_assets
+      KAFKA_BOOTSTRAP_SERVERS: ${KAFKA_BOOTSTRAP_SERVERS:?KAFKA_BOOTSTRAP_SERVERS is required}
       # Must equal the "iss" claim of the tokens: depends on the URL users
       # reach Keycloak with on the VM (to agree with E2).
       KEYCLOAK_ISSUER_URI: ${KEYCLOAK_ISSUER_URI:?KEYCLOAK_ISSUER_URI is required}

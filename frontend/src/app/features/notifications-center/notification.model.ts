@@ -9,7 +9,8 @@ export type EventType =
   | 'INCIDENT_RESOLVED'
   | 'INCIDENT_CLOSED'
   | 'ANOMALY_DETECTED'
-  | 'MANUAL_MESSAGE';
+  | 'MANUAL_MESSAGE'
+  | 'INTERVENTION_ASSIGNED';
 
 /** Catégorie affichée : le type de notification, ou « autre » pour un type que cette version ne connaît pas. */
 export type CategoryKey = EventType | 'OTHER';
@@ -23,6 +24,7 @@ export const CATEGORY_LABELS: Record<CategoryKey, string> = {
   INCIDENT_CLOSED: 'Clôture',
   ANOMALY_DETECTED: 'Anomalie détectée',
   MANUAL_MESSAGE: 'Message direct',
+  INTERVENTION_ASSIGNED: 'Nouvelle mission',
   OTHER: 'Autre',
 };
 
@@ -35,6 +37,7 @@ export const CATEGORY_ICONS: Record<CategoryKey, string> = {
   INCIDENT_CLOSED: 'lock',
   ANOMALY_DETECTED: 'warning',
   MANUAL_MESSAGE: 'mail',
+  INTERVENTION_ASSIGNED: 'engineering',
   OTHER: 'notifications',
 };
 

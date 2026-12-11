@@ -42,6 +42,44 @@ class SecurityRolesTests {
 
     private static final String ZONE = "{\"name\":\"Zone test\"}";
 
+    @Autowired ma.aquaops.assets.repository.MissionNoticeRepository missionNotices;
+    @Autowired tools.jackson.databind.json.JsonMapper json;
+
+    @Test
+    void geolocalisationAdminUniquementEtConserveeParModification() throws Exception {
+        String created = mvc.perform(post("/api/assets/zones").with(role("administrateur"))
+            .contentType(MediaType.APPLICATION_JSON).content(ZONE)).andExpect(status().isCreated())
+            .andReturn().getResponse().getContentAsString();
+        long id=json.readTree(created).path("id").asLong();
+        String location="{\"latitude\":31.63,\"longitude\":-8.01}";
+        String path="/api/assets/zones/"+id;
+        for(String r:List.of("superviseur","operateur","technicien"))
+            mvc.perform(put(path+"/location").with(role(r)).contentType(MediaType.APPLICATION_JSON).content(location)).andExpect(status().isForbidden());
+        mvc.perform(put(path+"/location").with(role("administrateur")).contentType(MediaType.APPLICATION_JSON).content("{\"latitude\":91,\"longitude\":0}")).andExpect(status().isBadRequest());
+        mvc.perform(put(path+"/location").with(role("administrateur")).contentType(MediaType.APPLICATION_JSON).content(location)).andExpect(status().isOk());
+        mvc.perform(put(path).with(role("superviseur")).contentType(MediaType.APPLICATION_JSON).content(ZONE)).andExpect(status().isOk());
+        String result=mvc.perform(get(path).with(role("technicien"))).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertEquals(31.63,json.readTree(result).path("latitude").asDouble());
+        assertEquals(-8.01,json.readTree(result).path("longitude").asDouble());
+    }
+
+    @Test
+    void affectationMissionInscritUnSeulEvenementPersistant() throws Exception {
+        String created=mvc.perform(post("/api/assets/interventions").with(role("superviseur"))
+            .contentType(MediaType.APPLICATION_JSON).content("{\"incidentId\":7654321}"))
+            .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        long id=json.readTree(created).path("id").asLong();
+        String path="/api/assets/interventions/"+id+"/assign";
+        String request="{\"team\":\"Maintenance\",\"assignedTo\":\"tech-c08\"}";
+        long before=missionNotices.count();
+        for(int i=0;i<2;i++) mvc.perform(put(path).with(role("superviseur")).contentType(MediaType.APPLICATION_JSON).content(request)).andExpect(status().isOk());
+        assertEquals(before+1,missionNotices.count());
+        var event=missionNotices.findAll().stream().map(row->json.readTree(row.payload))
+            .filter(row->row.path("interventionId").asLong()==id).findFirst().orElseThrow();
+        assertEquals("tech-c08",event.path("assignedTo").asString());
+        assertEquals("INTERVENTION_ASSIGNED",event.path("eventType").asString());
+    }
+
     @Test
     void sansJetonRenvoie401() throws Exception {
         mvc.perform(get("/api/assets/zones")).andExpect(status().isUnauthorized());

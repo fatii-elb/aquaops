@@ -1,0 +1,53 @@
+<app-shell title="Cartographie du réseau" active="map">
+  <div class="map-page" [class.map-expanded]="expanded()">
+    <header class="map-heading">
+      <div><div class="eyebrow">AQUAOPS · RÉSEAU HYDRAULIQUE</div><h1>Cartographie du réseau</h1><p>Localisez vos zones et consultez les équipements qui leur sont rattachés.</p></div>
+      <button type="button" (click)="expanded.set(!expanded())" class="map-button">{{expanded()?'Quitter le plein écran':'Plein écran'}}</button>
+    </header>
+    <div class="map-stats"><div><small>Zones du réseau</small><strong>{{snapshot().zones.length}}</strong></div><div><small>Zones localisées</small><strong>{{allLocated().length}}</strong></div><div><small>Capteurs</small><strong>{{snapshot().sensors.length}}</strong></div><div><small>Équipements</small><strong>{{snapshot().pipes.length+snapshot().pumps.length+snapshot().tanks.length}}</strong></div></div>
+    @if(error()){<p class="map-error" role="alert">{{error()}} <button type="button" (click)="refresh()">Réessayer</button></p>}
+    @if(loading()){<p role="status">Chargement de l'inventaire…</p>}
+    <div class="map-layout">
+      <section class="map-card">
+        <div class="map-toolbar"><strong>Vue géographique</strong><div class="map-tools"><button type="button" (click)="fitAll()">Toutes les zones</button><button type="button" (click)="setZoom(1)" aria-label="Zoom avant">+</button><button type="button" (click)="setZoom(-1)" aria-label="Zoom arrière">−</button><button type="button" (click)="baseMap.set(!baseMap());tileFailed.set(false)">{{baseMap()?'Masquer le fond':'Afficher le fond'}}</button></div></div>
+        <div class="map-viewport">
+          <svg viewBox="0 0 960 560" preserveAspectRatio="none" role="group" aria-label="Carte interactive des zones" tabindex="0" (pointerdown)="pointerDown($event)" (pointermove)="pointerMove($event)" (pointerup)="pointerUp($event)" (pointercancel)="cancelDrag()" (keydown.arrowleft)="pan(-100,0)" (keydown.arrowright)="pan(100,0)" (keydown.arrowup)="pan(0,-100)" (keydown.arrowdown)="pan(0,100)" [class.pick-mode]="pickMode()">
+            <defs><pattern id="aqua-grid" width="48" height="48" patternUnits="userSpaceOnUse"><path d="M48 0H0V48" fill="none" stroke="#b6d3dc" stroke-width="1"/></pattern></defs>
+            <rect width="960" height="560" fill="#e3f0f3"/><rect width="960" height="560" fill="url(#aqua-grid)"/>
+            @for(t of tileList();track t.key){<image [attr.href]="t.url" [attr.x]="t.x" [attr.y]="t.y" width="256" height="256" (error)="tileFailed.set(true)"/>}
+            @for(m of markers();track m.zone.id){
+              <g [attr.transform]="'translate('+m.x+','+m.y+')'" role="button" tabindex="0" [attr.aria-label]="m.zone.name+' '+state(m.zone.id)" class="zone-marker" (pointerdown)="$event.stopPropagation()" (click)="select(m.zone)" (keydown.enter)="select(m.zone)">
+                <circle r="24" [attr.fill]="color(m.zone.id)" opacity=".18"/><circle r="13" [attr.fill]="color(m.zone.id)" stroke="white" stroke-width="3"/><circle r="4" fill="white"/>
+                <text y="-30" text-anchor="middle" stroke="white" stroke-width="4" paint-order="stroke" fill="#17394b" font-weight="700" font-size="15">{{m.zone.name}}</text>
+              </g>
+            }
+          </svg>
+          <div class="map-compass" aria-hidden="true">N ↑</div>
+          @if(!allLocated().length&&!loading()){<div class="map-hint">Aucune zone géolocalisée.<br/>{{admin?'Sélectionnez une zone pour renseigner ses coordonnées.':'Les coordonnées doivent être renseignées par un administrateur.'}}</div>}
+          @if(pickMode()){<div class="map-hint">Cliquez sur la carte pour choisir une position, puis enregistrez.</div>}
+          <a class="map-credit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap contributors</a>
+        </div>
+        @if(tileFailed()&&baseMap()){<p class="map-note">Fond de carte partiellement indisponible. Les positions restent visibles sur la grille.</p>}
+        <div class="map-legend"><span><i style="background:#16a34a"></i>Normal</span><span><i style="background:#d97706"></i>Alerte</span><span><i style="background:#dc2626"></i>Critique</span><span><i style="background:#64748b"></i>État inconnu</span><small>{{zoom()}} / 18</small></div>
+        @if(!canReadStatus){<p class="map-note">Vue terrain : localisation et inventaire, sans données de supervision globale.</p>}
+        @if(statusError()){<p class="map-note">État des zones indisponible : les marqueurs restent gris.</p>}
+      </section>
+      <aside class="map-card zone-panel">
+        <h2>Zones hydrauliques</h2><input type="search" placeholder="Rechercher une zone" aria-label="Rechercher une zone" [ngModel]="search()" (ngModelChange)="search.set($event)"/>
+        <div class="zone-list">@for(z of zones();track z.id){<button type="button" class="zone-row" [class.current]="selected()===z.id" (click)="select(z,true)"><i [style.background]="color(z.id)"></i><span><strong>{{z.name}}</strong><small>{{z.latitude!=null&&z.longitude!=null?'Localisée':'À localiser'}}</small></span><span aria-hidden="true">›</span></button>}@empty{<p>Aucune zone.</p>}</div>
+        @if(selectedZone();as zone){<section class="zone-detail"><h2>{{zone.name}} <small [style.color]="color(zone.id)">{{state(zone.id)}}</small></h2><p>{{zone.description||'Zone du réseau hydraulique'}}</p><div class="zone-inventory"><span>Capteurs <b>{{count(zone.id,'sensors')}}</b></span><span>Pompes <b>{{count(zone.id,'pumps')}}</b></span><span>Réservoirs <b>{{count(zone.id,'tanks')}}</b></span><span>Conduites <b>{{count(zone.id,'pipes')}}</b></span></div>
+          <div class="asset-details">
+            <details><summary>Capteurs ({{count(zone.id,'sensors')}})</summary><ul>@for(a of snapshot().sensors;track a.id){@if(a.zoneId===zone.id){<li>{{a.name}} · {{a.type}}</li>}}</ul></details>
+            <details><summary>Pompes ({{count(zone.id,'pumps')}})</summary><ul>@for(a of snapshot().pumps;track a.id){@if(a.zoneId===zone.id){<li>{{a.name}}</li>}}</ul></details>
+            <details><summary>Réservoirs ({{count(zone.id,'tanks')}})</summary><ul>@for(a of snapshot().tanks;track a.id){@if(a.zoneId===zone.id){<li>{{a.name}}</li>}}</ul></details>
+            <details><summary>Conduites ({{count(zone.id,'pipes')}})</summary><ul>@for(a of snapshot().pipes;track a.id){@if(a.zoneId===zone.id){<li>{{a.name}} · {{a.lengthM??'—'}} m</li>}}</ul></details>
+          </div>
+          <p class="map-note">Les équipements sont regroupés par zone. Leurs positions et les tracés exacts ne sont pas disponibles dans l'inventaire actuel.</p>
+          @if(admin){<h3>Coordonnées WGS84</h3><label>Latitude<input type="number" step="any" min="-85.05112878" max="85.05112878" [(ngModel)]="lat"/></label><label>Longitude<input type="number" step="any" min="-180" max="180" [(ngModel)]="lon"/></label><button type="button" class="map-button" (click)="pickMode.set(!pickMode())" [disabled]="saving()">{{pickMode()?'Annuler la sélection':'Choisir sur la carte'}}</button><button type="button" class="map-button primary" (click)="save()" [disabled]="saving()">Enregistrer</button>@if(zone.latitude!=null){<button type="button" (click)="save(true)" [disabled]="saving()">Retirer la localisation</button>}@if(saveError()){<p role="alert" class="map-error">{{saveError()}}</p>}}
+          @else{<p>{{zone.latitude??'—'}} / {{zone.longitude??'—'}}</p>}
+        </section>}
+      </aside>
+    </div>
+    <p class="map-note">Fond cartographique public : les requêtes de tuiles transmettent la vue géographique au fournisseur, sans jeton AquaOps. Désactivez-le si nécessaire.</p>
+  </div>
+</app-shell>

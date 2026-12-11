@@ -13,10 +13,10 @@ import { PAGE_ROLES, PageKey, Role, canAccessPage, homePath, roleLabel } from '.
 
 /** Menu attendu par rôle, dans l'ordre d'affichage. Toute page absente doit être masquée (pas grisée). */
 const EXPECTED_MENU: Record<Role, string[]> = {
-  administrateur: ['/dashboard', '/assets', '/rules', '/telemetry', '/incidents', '/interventions', '/reports', '/administration', '/audit'],
-  superviseur: ['/dashboard', '/rules', '/telemetry', '/incidents', '/interventions', '/reports', '/audit'],
-  operateur: ['/dashboard', '/rules', '/telemetry', '/incidents'],
-  technicien: ['/interventions'],
+  administrateur: ['/dashboard', '/map', '/assets', '/rules', '/telemetry', '/incidents', '/interventions', '/reports', '/administration', '/audit'],
+  superviseur: ['/dashboard', '/map', '/rules', '/telemetry', '/incidents', '/interventions', '/reports', '/audit'],
+  operateur: ['/dashboard', '/map', '/rules', '/telemetry', '/incidents'],
+  technicien: ['/interventions', '/map'],
 };
 
 const ROLES = Object.keys(EXPECTED_MENU) as Role[];
@@ -84,7 +84,7 @@ describe('Permissions : menu latéral par rôle', () => {
 
 describe('Permissions : guards alignés sur le menu (accès direct par URL)', () => {
   const PATHS: Record<PageKey, string> = {
-    dashboard: 'dashboard', incidents: 'incidents', alerts: 'alerts', notifications: 'notifications',
+    dashboard: 'dashboard', map: 'map', incidents: 'incidents', alerts: 'alerts', notifications: 'notifications',
     assets: 'assets', thresholds: 'thresholds', rules: 'rules', telemetry: 'telemetry',
     interventions: 'interventions', reports: 'reports', observability: 'observability',
     administration: 'administration', audit: 'audit',

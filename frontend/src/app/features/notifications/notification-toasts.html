@@ -6,7 +6,11 @@
         <p class="font-label-md text-label-md font-bold break-words">{{ n.text }}</p>
         <div class="flex items-center justify-between font-label-sm text-label-sm opacity-80">
           <span>{{ time(n.receivedAt) }}</span>
-          @if (n.incidentId !== null) {
+          @if (n.dto?.type === 'MANUAL_MESSAGE') {
+            <a routerLink="/notifications" [queryParams]="{n:n.dto?.id}" class="font-bold underline">Lire le message</a>
+          } @else if (n.dto?.type === 'INTERVENTION_ASSIGNED') {
+            <a routerLink="/interventions" [queryParams]="{incident:n.incidentId}" class="font-bold underline">Voir la mission</a>
+          } @else if (n.incidentId !== null) {
             <a [routerLink]="['/incidents', n.incidentId]" class="font-bold underline">Voir l'incident</a>
           }
         </div>
