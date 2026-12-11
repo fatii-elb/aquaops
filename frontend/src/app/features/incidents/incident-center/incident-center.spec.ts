@@ -20,6 +20,7 @@ describe('IncidentCenter', () => {
   let source: FakeEventSource;
 
   let params: Record<string, string> = {};
+  let queryParams: Record<string, string> = {};
 
   function create(routeParams: Record<string, string> = {}) {
     params = routeParams;
@@ -40,6 +41,7 @@ describe('IncidentCenter', () => {
 
   beforeEach(() => {
     params = {};
+    queryParams = {};
     source = new FakeEventSource();
     TestBed.configureTestingModule({
       imports: [IncidentCenter],
@@ -51,6 +53,7 @@ describe('IncidentCenter', () => {
             get snapshot() {
               return { paramMap: convertToParamMap(params) };
             },
+            get queryParamMap() { return of(convertToParamMap(queryParams)); },
             get paramMap() {
               return of(convertToParamMap(params));
             },
@@ -63,6 +66,12 @@ describe('IncidentCenter', () => {
       ],
     });
     http = TestBed.inject(HttpTestingController);
+  });
+
+  it('applique les filtres du raccourci dashboard', () => {
+    queryParams = {status: 'active', priority: 'CRITICAL', unassigned: 'true'};
+    const fixture = create();
+    expect(ids(fixture.nativeElement)).toEqual(['2']);
   });
 
   it('liste les incidents, le plus critique en premier, avec code, priorité, état et zone', () => {

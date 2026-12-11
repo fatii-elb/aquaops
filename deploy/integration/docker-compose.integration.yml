@@ -101,6 +101,8 @@ services:
       KC_HEALTH_ENABLED: "true"       # /health/ready on the management port 9000
       KEYCLOAK_AUDIT_CLIENT_SECRET: ${KEYCLOAK_AUDIT_CLIENT_SECRET:-integration-only}   # realm import placeholder
     volumes:
+      - keycloakdata:/opt/keycloak/data
+      - ../../docs/keycloak/themes/aquaops:/opt/keycloak/themes/aquaops:ro
       - ../../docs/keycloak:/opt/keycloak/data/import:ro   # realm export (E2), read only
     healthcheck:
       # The image has bash but no curl: plain HTTP request through /dev/tcp.
@@ -110,7 +112,24 @@ services:
       retries: 30
       start_period: 30s
     restart: unless-stopped
-    # start-dev keeps users inside the container: lost on "down" (no volume).
+
+  keycloak-user-admin:
+    image: python:3.13.18-slim-bookworm@sha256:f0fa218d5b06f9b9235024fa061cde2cb141f726de52134471053d2d9b5324a3
+    command: ["python", "/bootstrap/provision-user-admin.py"]
+    environment:
+      KEYCLOAK_BASE_URL: http://keycloak:8180
+      KEYCLOAK_ADMIN: ${KEYCLOAK_ADMIN:?KEYCLOAK_ADMIN is required}
+      KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?KEYCLOAK_ADMIN_PASSWORD is required}
+    volumes:
+      - ../../docs/keycloak/provision-user-admin.py:/bootstrap/provision-user-admin.py:ro
+      - keycloak-user-admin-secret:/run/aquaops-user-admin
+    depends_on:
+      keycloak: { condition: service_started }
+    restart: "no"
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
+    # H2 data is persisted in the named keycloakdata volume.
 
   # ---------------------------------------------------------------------------
   # Java services: images built from deploy/docker/spring-service.Dockerfile.
@@ -140,10 +159,15 @@ services:
     image: aquaops/assets:dev
     build: { <<: *java-build, context: ../../services/assets-service }
     environment:
+      SPRING_CONFIG_IMPORT: "configtree:/run/aquaops-user-admin/"
+      KEYCLOAK_BASE_URL: http://keycloak:8180
       <<: *db-credentials
       ASSETS_DB_URL: jdbc:postgresql://postgres:5432/aquaops_assets
       KEYCLOAK_ISSUER_URI: ${KEYCLOAK_ISSUER_URI:-http://keycloak:8180/realms/aquaops}
+    volumes:
+      - keycloak-user-admin-secret:/run/aquaops-user-admin:ro
     depends_on:
+      keycloak-user-admin: { condition: service_completed_successfully }
       postgres: { condition: service_healthy }
       keycloak: { condition: service_healthy }
     healthcheck:
@@ -253,3 +277,5 @@ services:
 volumes:
   pgdata:
   kafkadata:
+  keycloakdata:
+  keycloak-user-admin-secret:

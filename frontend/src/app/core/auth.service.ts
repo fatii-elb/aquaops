@@ -11,12 +11,14 @@ interface TokenPayload {
 @Injectable({ providedIn: 'root' })
 export class AuthService {
   private oauth = inject(OAuthService);
+  readyForLogin = false;
 
   /** Appelé une fois au démarrage de l'application (voir app.config.ts). */
   async init(): Promise<void> {
     this.oauth.configure(buildAuthConfig(await loadAppConfig()));
     try {
       await this.oauth.loadDiscoveryDocumentAndTryLogin();
+      this.readyForLogin = true;
       this.oauth.setupAutomaticSilentRefresh();
     } catch (error) {
       console.error('Keycloak injoignable ou configuration invalide', error);

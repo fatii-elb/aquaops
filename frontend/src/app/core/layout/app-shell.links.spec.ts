@@ -8,7 +8,7 @@ import { EVENT_SOURCE_FACTORY } from '../notification-stream';
 import { AppShell } from './app-shell';
 
 describe('AppShell : liens des pages d\'attente (FE-6)', () => {
-  it('Tableau de bord, Incidents, Alertes et Notifications sont des liens pour tous les rôles', () => {
+  it('Incidents, Alertes et Notifications restent accessibles aux utilisateurs connectés', () => {
     TestBed.configureTestingModule({
       imports: [AppShell],
       providers: [
@@ -23,10 +23,10 @@ describe('AppShell : liens des pages d\'attente (FE-6)', () => {
     fixture.detectChanges();
     const el: HTMLElement = fixture.nativeElement;
     // Télémétrie, Rapports et Observabilité ont un guard de rôle : ils ne sont plus proposés à un rôle sans droit.
-    for (const href of ['/dashboard', '/incidents', '/alerts', '/notifications']) {
+    for (const href of ['/incidents', '/alerts', '/notifications']) {
       expect(el.querySelector(`nav a[href="${href}"]`), href).not.toBeNull();
     }
-    for (const href of ['/telemetry', '/reports', '/observability']) {
+    for (const href of ['/dashboard', '/telemetry', '/reports', '/observability']) {
       expect(el.querySelector(`nav a[href="${href}"]`), href).toBeNull();
     }
   });

@@ -80,7 +80,12 @@ export class Dashboard {
   private readonly api = inject(DashboardApi);
   private readonly router = inject(Router);
   private readonly auth = inject(AuthService);
-  protected readonly userName = this.auth.username || 'Superviseur';
+  protected readonly userName = this.auth.username || 'Utilisateur';
+  protected readonly profile = this.auth.hasAnyRole(['administrateur']) ? 'admin'
+    : this.auth.hasAnyRole(['superviseur']) ? 'supervisor'
+    : this.auth.hasAnyRole(['operateur']) ? 'operator' : 'other';
+  protected readonly dashboardTitle = this.profile === 'admin' ? 'Administration de la plateforme'
+    : this.profile === 'supervisor' ? 'Pilotage opérationnel' : 'Centre de contrôle';
 
   /** Lien vers une page si le rôle peut l'ouvrir, sinon null : la tuile reste affichée mais n'est plus un lien. */
   protected linkIfAllowed(page: PageKey, link: string): string | null {

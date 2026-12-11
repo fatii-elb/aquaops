@@ -3,7 +3,7 @@
 # Carte [TECH] deploiement · E5
 #
 # Une seule commande, lancee depuis le dossier deploy/ :
-#     docker compose up -d
+#     bash deploy/start-local.sh (depuis la racine, migration incluse)
 # Voir deploy/README.md pour les autres commandes.
 #
 # Seule l'infrastructure tourne dans Docker. Les services Java se lancent
@@ -37,7 +37,7 @@ services:
     # "port de ta machine:port dans le conteneur".
     # Les services Java se connectent donc a localhost:5432.
     ports:
-      - "5432:5432"
+      - "${POSTGRES_HOST_PORT:-5432}:5432"
 
     volumes:
       # Volume nomme : un espace disque gere par Docker, qui SURVIT a l'arret
@@ -160,14 +160,33 @@ services:
       KEYCLOAK_AUDIT_CLIENT_SECRET: ${KEYCLOAK_AUDIT_CLIENT_SECRET:-local-dev-only}
 
     ports:
-      - "8180:8180"
+      - "127.0.0.1:${KEYCLOAK_HOST_PORT:-8180}:8180"
 
     volumes:
+      - keycloakdata:/opt/keycloak/data
       # L'export du realm, versionne dans le depot, monte en lecture seule.
       # Le chemin est relatif a ce fichier : ../docs/keycloak = docs/keycloak.
       - ../docs/keycloak:/opt/keycloak/data/import:ro
+      - ../docs/keycloak/themes/aquaops:/opt/keycloak/themes/aquaops:ro
 
     restart: unless-stopped
+
+  keycloak-user-admin:
+    image: python:3.13.18-slim-bookworm@sha256:f0fa218d5b06f9b9235024fa061cde2cb141f726de52134471053d2d9b5324a3
+    command: ["python", "/bootstrap/provision-user-admin.py"]
+    environment:
+      KEYCLOAK_BASE_URL: http://keycloak:8180
+      KEYCLOAK_ADMIN: ${KEYCLOAK_ADMIN:-admin}
+      KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-admin}
+    volumes:
+      - ../docs/keycloak/provision-user-admin.py:/bootstrap/provision-user-admin.py:ro
+      - keycloak-user-admin-secret:/run/aquaops-user-admin
+    depends_on:
+      keycloak: { condition: service_started }
+    restart: "no"
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
 
   # ---------------------------------------------------------------------------
   # Eureka : registre des services (carte TECH Eureka, E5).
@@ -199,3 +218,5 @@ services:
 # Declaration des volumes nommes utilises plus haut.
 volumes:
   pgdata:
+  keycloakdata:
+  keycloak-user-admin-secret:

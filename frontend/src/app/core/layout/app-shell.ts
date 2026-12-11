@@ -2,7 +2,7 @@ import { Component, inject, input, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { NotificationToasts } from '../../features/notifications/notification-toasts';
 import { AuthService } from '../auth.service';
-import { PageKey, canAccessPage, roleLabel } from '../permissions';
+import { PageKey, showInMenu, homePath, roleLabel } from '../permissions';
 import { NotificationStream } from '../notification-stream';
 import { NotificationCenterStore } from '../../features/notifications-center/notification-center.store';
 
@@ -56,7 +56,11 @@ export class AppShell {
   private readonly hasAnyRole = (roles: string[]) => this.auth.hasAnyRole(roles);
 
   /** Menu du rôle connecté : les pages non autorisées sont absentes (ni grisées, ni désactivées). */
-  protected readonly nav: NavItem[] = this.allNav.filter((item) => canAccessPage(item.page, this.hasAnyRole));
+  protected readonly nav: NavItem[] = this.allNav.filter((item) => showInMenu(item.page, this.hasAnyRole))
+    .map(item => item.page === 'interventions' && homePath(this.hasAnyRole) === '/interventions'
+      ? { ...item, label: 'Mes interventions' } : item)
+    .sort((a, b) => homePath(this.hasAnyRole) === '/interventions'
+      ? Number(b.page === 'interventions') - Number(a.page === 'interventions') : 0);
 
   /** Rôle affiché sous le nom de l'utilisateur. */
   protected readonly roleName = roleLabel(this.hasAnyRole);

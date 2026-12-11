@@ -21,6 +21,13 @@ const ACTIONS: Record<string, string> = {
   RULE_DISABLED: 'Règle désactivée',
   RULE_RESTORED: 'Règle restaurée',
   RULE_ACCESS_DENIED: 'Accès aux règles refusé',
+  USER_CREATE: 'Compte créé', USER_UPDATE: 'Profil modifié', USER_ROLE: 'Rôle modifié',
+  USER_ENABLED: 'Statut du compte modifié', USER_PASSWORD: 'Mot de passe temporaire défini',
+  USER_MFA: 'Configuration OTP exigée', USER_LOGOUT: 'Sessions révoquées',
+  USER_CREATE_REQUEST: 'Création de compte demandée', USER_UPDATE_REQUEST: 'Modification de profil demandée',
+  USER_ROLE_REQUEST: 'Changement de rôle demandé', USER_ENABLED_REQUEST: 'Changement de statut demandé',
+  USER_PASSWORD_REQUEST: 'Réinitialisation demandée', USER_MFA_REQUEST: 'Configuration OTP demandée',
+  USER_LOGOUT_REQUEST: 'Révocation de sessions demandée',
 };
 
 const ENTITIES: Record<string, string> = {

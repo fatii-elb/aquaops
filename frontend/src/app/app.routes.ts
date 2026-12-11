@@ -23,7 +23,7 @@ import { REPORTS_DATA_SOURCE_CONFIG, ReportsDataSource } from './features/report
 import { Reports } from './features/reports/reports';
 import { InterventionsPage } from './features/interventions/interventions-page';
 import { Observability } from './features/observability/observability';
-import { MockServiceStatusDataSource } from './features/observability/mock-service-status-data-source';
+import { ApiServiceStatusDataSource } from './features/observability/api-service-status-data-source';
 import { ServiceStatusDataSource } from './features/observability/service-status-data-source';
 
 export const routes: Routes = [
@@ -50,11 +50,11 @@ export const routes: Routes = [
     ],
   },
   {
-    // Observabilité (FE-11) : superviseur et administrateur. Source 'mock' pour l'instant, 'api' plus tard.
+    // Observabilité : états réellement remontés par dashboard-service.
     path: 'observability',
     component: Observability,
     canActivate: [pageGuard('observability')],
-    providers: [{ provide: ServiceStatusDataSource, useClass: MockServiceStatusDataSource }],
+    providers: [{ provide: ServiceStatusDataSource, useClass: ApiServiceStatusDataSource }],
   },
   // Chargement différé : la page n'est téléchargée qu'à son ouverture
   {

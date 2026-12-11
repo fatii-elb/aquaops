@@ -37,12 +37,14 @@ export class InterventionList {
 
   /** Démarrer / Terminer : technicien, superviseur, administrateur (même règle que le serveur). Masqué sinon. */
   protected next(item: Intervention): InterventionStatus | null {
-    return this.auth.hasAnyRole([...INTERVENTION_STATUS_ROLES]) ? nextStatus(item.status) : null;
+    return this.auth.hasAnyRole([...INTERVENTION_STATUS_ROLES]) &&
+      (this.canManage() || (!!item.assignedTo && item.assignedTo === this.auth.username))
+      ? nextStatus(item.status) : null;
   }
 
   protected load(id: number): void {
     this.api.list(id).subscribe({
-      next: (list) => id === this.incidentId() && this.items.set(list),
+      next: (list) => id === this.incidentId() && this.items.set(this.canManage() ? list : list.filter(item => !!item.assignedTo && item.assignedTo === this.auth.username)),
       error: (err) => this.error.set(errorMessage(err, 'Impossible de charger les interventions.')),
     });
   }

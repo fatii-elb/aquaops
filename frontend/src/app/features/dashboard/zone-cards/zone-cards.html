@@ -2,7 +2,7 @@
   @if (zones().length === 0) {
     <p class="font-body-md text-body-md text-secondary" data-testid="zones-empty">Aucune zone à afficher.</p>
   }
-  <div class="grid grid-cols-1 gap-space-md sm:grid-cols-2 lg:grid-cols-5">
+  <div class="grid grid-cols-1 gap-space-md sm:grid-cols-2 2xl:grid-cols-3">
     @for (zone of zones(); track zone.id) {
       <button type="button" (click)="select.emit(zone.id)" [attr.data-state]="zone.state" [attr.aria-label]="zone.name + ' : ' + label(zone.state) + ', voir les incidents'"
         class="flex flex-col gap-space-md rounded-xl border-l-4 bg-surface-container-lowest p-space-lg text-left shadow-sm transition-shadow hover:shadow-md {{ cardClass(zone.state) }}">

@@ -1,4 +1,4 @@
-<app-shell title="Supervision Réseau" active="dashboard" [alertsCount]="kpis()?.openAnomalies ?? null">
+<app-shell [title]="dashboardTitle" active="dashboard" [alertsCount]="kpis()?.openAnomalies ?? null">
   <div class="flex w-full flex-col gap-space-xl px-space-xl pb-space-3xl pt-space-xl">
 
     <!-- ===== Bandeau d'accueil : salutation, état en direct, filtres ===== -->
@@ -9,7 +9,7 @@
         <div class="flex flex-col justify-between gap-space-lg lg:flex-row lg:items-center">
           <div class="flex flex-col">
             <div class="mb-1 flex flex-wrap items-center gap-space-sm">
-              <h1 class="font-headline-lg text-headline-lg font-bold tracking-tight text-on-surface">Bonjour {{ userName }} 👋</h1>
+              <h1 class="font-headline-lg text-headline-lg font-bold tracking-tight text-on-surface">Bonjour {{ userName }}</h1>
               @if (live()) {
                 <span class="inline-flex items-center gap-1.5 rounded-full bg-tertiary-fixed/30 px-2.5 py-0.5 font-label-sm text-label-sm font-bold text-tertiary" data-testid="live">
                   <span class="h-1.5 w-1.5 animate-pulse rounded-full bg-tertiary"></span>
@@ -23,7 +23,9 @@
               }
             </div>
             <p class="font-body-md text-body-md text-secondary">
-              Supervision en temps réel du réseau de distribution d'eau potable.
+              @if (profile === 'admin') { Vérifiez les sources de données et accédez aux outils d’administration. }
+              @else if (profile === 'supervisor') { Priorisez les incidents et coordonnez les interventions. }
+              @else { Surveillez les mesures et qualifiez les anomalies du réseau. }
             </p>
             <p class="font-label-sm text-label-sm text-secondary" data-testid="refresh-state">
               @if (paused()) {
@@ -148,6 +150,31 @@
       <p class="font-body-md text-body-md text-secondary" data-testid="loading" aria-live="polite">Chargement du tableau de bord…</p>
     } @else if (overview(); as o) {
 
+      <!-- Priorités métier : chiffres issus de l'overview, jamais de valeurs simulées. -->
+      <section data-testid="role-priorities" class="rounded-xl bg-surface-container-lowest p-space-lg shadow-sm">
+        <h2 class="mb-space-md font-headline-md text-headline-md font-bold text-on-surface">{{ dashboardTitle }}</h2>
+        <div class="grid grid-cols-1 gap-space-md sm:grid-cols-2 xl:grid-cols-3">
+          @if (profile === 'admin') {
+            <a routerLink="/observability" class="rounded-xl bg-surface-container-low p-space-md hover:shadow-md">
+              <span class="block font-label-sm text-label-sm text-secondary">Sources de données accessibles</span>
+              <strong class="font-headline-lg text-headline-lg text-primary">{{ sourceList().length ? sourcesUp() + '/' + sourceList().length : '—' }}</strong>
+              <span class="block font-body-sm text-body-sm text-secondary">Contrôles du service Dashboard</span>
+            </a>
+            <a routerLink="/administration" class="rounded-xl bg-surface-container-low p-space-md hover:shadow-md"><span class="material-symbols-outlined text-primary">manage_accounts</span><strong class="block text-on-surface">Utilisateurs et configuration</strong><span class="font-body-sm text-body-sm text-secondary">Gestion des comptes dans AquaOps</span></a>
+            <a routerLink="/audit" class="rounded-xl bg-surface-container-low p-space-md hover:shadow-md"><span class="material-symbols-outlined text-primary">history</span><strong class="block text-on-surface">Journal d’audit</strong><span class="font-body-sm text-body-sm text-secondary">Consulter les actions tracées</span></a>
+          } @else if (profile === 'supervisor') {
+            <a routerLink="/incidents" [queryParams]="incidentsQuery({status: 'active', priority: 'CRITICAL'})" class="rounded-xl bg-surface-container-low p-space-md hover:shadow-md"><span class="block font-label-sm text-label-sm text-secondary">Incidents critiques actifs</span><strong class="font-headline-lg text-headline-lg text-error">{{ fmt.count(kpis()?.criticalIncidents) }}</strong></a>
+            <a routerLink="/incidents" [queryParams]="incidentsQuery({status: 'active', unassigned: 'true'})" class="rounded-xl bg-surface-container-low p-space-md hover:shadow-md"><span class="block font-label-sm text-label-sm text-secondary">Incidents non affectés</span><strong class="font-headline-lg text-headline-lg text-primary">{{ fmt.count(kpis()?.unassignedIncidents) }}</strong><span class="block text-secondary text-body-sm">Consulter les incidents non affectés</span></a>
+            <a routerLink="/interventions" class="rounded-xl bg-surface-container-low p-space-md hover:shadow-md"><span class="material-symbols-outlined text-primary">engineering</span><strong class="block text-on-surface">Coordonner les interventions</strong><span class="text-secondary text-body-sm">Affecter et suivre les missions</span></a>
+          } @else if (profile === 'operator') {
+            <a routerLink="/alerts" [queryParams]="alertsQuery({status: 'OPEN'})" class="rounded-xl bg-surface-container-low p-space-md hover:shadow-md"><span class="block font-label-sm text-label-sm text-secondary">Anomalies ouvertes</span><strong class="font-headline-lg text-headline-lg text-error">{{ fmt.count(kpis()?.openAnomalies) }}</strong></a>
+            <a routerLink="/telemetry" class="rounded-xl bg-surface-container-low p-space-md hover:shadow-md"><span class="block font-label-sm text-label-sm text-secondary">Capteurs silencieux</span><strong class="font-headline-lg text-headline-lg text-primary">{{ fmt.count(kpis()?.silentSensors) }}</strong></a>
+            <a routerLink="/incidents" [queryParams]="incidentsQuery({status: 'active'})" class="rounded-xl bg-surface-container-low p-space-md hover:shadow-md"><span class="block font-label-sm text-label-sm text-secondary">Incidents actifs</span><strong class="font-headline-lg text-headline-lg text-primary">{{ fmt.count(kpis()?.openIncidents) }}</strong></a>
+          }
+        </div>
+      </section>
+      <details [open]="profile === 'operator'" class="rounded-xl bg-surface-container-lowest p-space-md shadow-sm">
+        <summary class="mb-space-md cursor-pointer font-headline-md text-headline-md font-bold text-on-surface">Indicateurs hydrauliques</summary>
       <!-- ===== Tuiles KPI ===== -->
       <section class="grid grid-cols-1 gap-space-md sm:grid-cols-2 lg:grid-cols-5" aria-label="Indicateurs clés">
 
@@ -309,6 +336,8 @@
         </a>
       </section>
 
+      </details>
+
       @if (empty()) {
         <p data-testid="empty" class="rounded-xl bg-surface-container-lowest p-space-lg font-body-md text-body-md text-secondary shadow-sm">
           Aucune donnée pour ces filtres sur la période choisie.
@@ -318,120 +347,12 @@
       <!-- ===== Schéma du réseau + incidents / santé des services ===== -->
       <div class="grid grid-cols-1 gap-space-xl lg:grid-cols-12">
 
-        <section class="flex flex-col overflow-hidden rounded-xl bg-surface-container-lowest shadow-sm lg:col-span-8" aria-labelledby="map-title">
-          <div class="flex flex-wrap items-center justify-between gap-space-md p-space-lg">
-            <div class="flex items-center gap-2">
-              <h2 id="map-title" class="font-headline-md text-headline-md font-bold text-on-surface">Vue du réseau en temps réel</h2>
-              @if (live()) {
-                <span class="flex items-center gap-1 rounded-full bg-tertiary-fixed/30 px-2 py-0.5 font-label-sm text-label-sm font-bold text-tertiary">
-                  <span class="h-1.5 w-1.5 rounded-full bg-tertiary"></span> En ligne
-                </span>
-              }
-            </div>
-            <div class="flex items-center gap-space-sm rounded-lg bg-surface-container-low px-space-sm py-1 font-label-sm text-label-sm" data-testid="map-legend">
-              <span class="flex items-center gap-1 font-medium text-on-surface"><span class="h-2 w-2 rounded-full bg-tertiary"></span> Normal {{ fmt.count(zoneCount('NORMAL')) }}</span>
-              <span class="flex items-center gap-1 font-medium text-on-surface"><span class="h-2 w-2 rounded-full bg-amber-500"></span> Alerte {{ fmt.count(zoneCount('ALERTE')) }}</span>
-              <span class="flex items-center gap-1 font-medium text-on-surface"><span class="h-2 w-2 rounded-full bg-error"></span> Critique {{ fmt.count(zoneCount('CRITIQUE')) }}</span>
-            </div>
+        <section class="flex flex-col overflow-hidden rounded-xl bg-surface-container-lowest shadow-sm lg:col-span-8" aria-labelledby="zones-title">
+          <div class="p-space-lg">
+            <h2 id="zones-title" class="mb-space-md font-headline-md text-headline-md font-bold text-on-surface">État des zones</h2>
+            <p class="mb-space-md font-body-sm text-body-sm text-secondary">Sélectionnez une zone pour consulter ses incidents.</p>
+            <app-zone-cards [zones]="zones()" (select)="openZone($event)" />
           </div>
-
-          <div class="relative min-h-[440px] w-full flex-1 select-none overflow-hidden bg-linear-to-b from-[#eaf2fc] via-[#f2f7fd] to-[#e8f1fc]" data-testid="network-map">
-            <!-- Décor (eau) -->
-            <svg class="pointer-events-none absolute inset-0 h-full w-full opacity-40" [attr.viewBox]="'0 0 ' + mapW + ' ' + mapH" preserveAspectRatio="none" aria-hidden="true">
-              <path d="M 0,230 C 200,250 320,150 500,180 C 680,210 760,110 900,90 L 900,170 C 760,190 680,290 500,260 C 320,230 200,330 0,310 Z" fill="#cbe2fc"></path>
-            </svg>
-
-            <!-- Conduites : du nœud central vers chaque zone, couleur selon l'état de la zone -->
-            <svg class="absolute inset-0 h-full w-full" [attr.viewBox]="'0 0 ' + mapW + ' ' + mapH" preserveAspectRatio="none" aria-hidden="true">
-              @let net = network();
-              @if (net.nodes.length > 2) {
-                @for (n of net.nodes; track n.zone.id; let i = $index) {
-                  @let next = net.nodes[(i + 1) % net.nodes.length];
-                  <line [attr.x1]="n.x" [attr.y1]="n.y" [attr.x2]="next.x" [attr.y2]="next.y" stroke="#007bb9" stroke-width="2" opacity="0.35" stroke-linecap="round" vector-effect="non-scaling-stroke"></line>
-                }
-              }
-              @for (n of net.nodes; track n.zone.id) {
-                <line [attr.x1]="net.hub.x" [attr.y1]="net.hub.y" [attr.x2]="n.x" [attr.y2]="n.y"
-                  [attr.stroke]="n.zone.state === 'NORMAL' ? '#007bb9' : zoneColor(n.zone.state)"
-                  [attr.stroke-dasharray]="n.zone.state === 'CRITIQUE' ? '8,5' : null"
-                  stroke-width="5" opacity="0.85" stroke-linecap="round" vector-effect="non-scaling-stroke"></line>
-                <circle r="4.5" [attr.fill]="n.zone.state === 'NORMAL' ? '#6ffbbe' : '#ffdad6'">
-                  <animateMotion [attr.dur]="n.zone.state === 'NORMAL' ? '4s' : '2s'" repeatCount="indefinite"
-                    [attr.path]="'M ' + net.hub.x + ',' + net.hub.y + ' L ' + n.x + ',' + n.y"></animateMotion>
-                </circle>
-              }
-            </svg>
-
-            <!-- Nœud central -->
-            <div class="absolute -translate-x-1/2 -translate-y-1/2" [style.left.%]="(network().hub.x / mapW) * 100" [style.top.%]="(network().hub.y / mapH) * 100">
-              <div class="flex h-12 w-12 items-center justify-center rounded-2xl bg-primary text-on-primary shadow-lg ring-4 ring-primary-fixed">
-                <span class="material-symbols-outlined text-[26px]" style="font-variation-settings: 'FILL' 1;">water_drop</span>
-              </div>
-              <span class="absolute left-1/2 top-14 -translate-x-1/2 whitespace-nowrap rounded bg-surface-container-lowest/90 px-1.5 font-mono-telemetry text-mono-telemetry font-bold text-on-surface shadow-xs">
-                Réseau • {{ zones().length }} zone(s)
-              </span>
-            </div>
-
-            <!-- Zones -->
-            @for (n of network().nodes; track n.zone.id) {
-              <button type="button" (click)="openZone(n.zone.id)" [attr.data-zone]="n.zone.id"
-                [attr.aria-label]="n.zone.name + ' : ' + zoneStateLabels[n.zone.state] + ', voir les incidents'"
-                class="group absolute -translate-x-1/2 -translate-y-1/2" [style.left.%]="n.left" [style.top.%]="n.top">
-                <span class="flex h-10 w-10 items-center justify-center rounded-xl shadow-md ring-4 transition-transform group-hover:scale-110 {{ zoneNodeClass(n.zone.state) }}">
-                  <span class="material-symbols-outlined text-[22px]">{{ n.zone.pumpState ? 'water_pump' : 'location_city' }}</span>
-                </span>
-                <span class="absolute left-1/2 top-12 flex -translate-x-1/2 flex-col items-center whitespace-nowrap rounded-lg bg-surface-container-lowest/95 px-2 py-0.5 shadow-sm">
-                  <span class="font-label-sm text-label-sm font-bold text-on-surface">{{ n.zone.name }}</span>
-                  <span class="font-mono-telemetry text-[10px] text-secondary">
-                    {{ n.zone.pressureBar !== null ? fmt.num(n.zone.pressureBar) + ' bar' : '— bar' }} •
-                    {{ n.zone.flowM3h !== null ? fmt.num(n.zone.flowM3h) + ' m³/h' : '— m³/h' }}
-                  </span>
-                </span>
-              </button>
-            }
-
-            <!-- Bulle d'état : zone la plus dégradée, ou réseau nominal -->
-            @if (focusNode(); as f) {
-              <div class="absolute right-4 top-4 z-30 w-72 max-w-[45%] rounded-xl bg-surface-container-lowest p-space-md shadow-2xl" data-testid="map-focus">
-                <div class="mb-1.5 flex items-center gap-1.5">
-                  <span class="h-2 w-2 animate-ping rounded-full" [style.background]="zoneColor(f.zone.state)"></span>
-                  <span class="font-headline-md text-headline-md font-bold" [style.color]="zoneColor(f.zone.state)">{{ f.zone.name }} • {{ zoneStateLabels[f.zone.state] }}</span>
-                </div>
-                <p class="mb-2 font-body-sm text-body-sm font-medium text-on-surface">
-                  {{ f.zone.openIncidents }} incident(s) ouvert(s) dont {{ f.zone.criticalIncidents }} critique(s),
-                  {{ f.zone.openAnomalies }} anomalie(s) ouverte(s).
-                </p>
-                <dl class="mb-3 grid grid-cols-2 gap-x-space-md gap-y-0.5 font-label-sm text-label-sm text-secondary">
-                  <dt>Pression</dt><dd class="text-right font-mono-telemetry font-bold text-on-surface">{{ f.zone.pressureBar !== null ? fmt.num(f.zone.pressureBar) + ' bar' : '—' }}</dd>
-                  <dt>Débit</dt><dd class="text-right font-mono-telemetry font-bold text-on-surface">{{ f.zone.flowM3h !== null ? fmt.num(f.zone.flowM3h) + ' m³/h' : '—' }}</dd>
-                  <dt>Capteurs actifs</dt><dd class="text-right font-mono-telemetry font-bold text-on-surface">{{ f.zone.sensorsActive }}/{{ f.zone.sensorsTotal }}</dd>
-                  <dt>Dernière mesure</dt><dd class="text-right font-mono-telemetry text-on-surface">{{ time(f.zone.updatedAt) }}</dd>
-                </dl>
-                <div class="flex items-center gap-2">
-                  <button type="button" (click)="openZone(f.zone.id)"
-                    class="flex-1 rounded-lg px-2 py-1.5 text-center font-label-sm text-label-sm font-bold transition-all hover:brightness-110 {{ f.zone.state === 'CRITIQUE' ? 'bg-error text-on-error' : 'bg-amber-500 text-surface-container-lowest' }}">
-                    Voir les incidents
-                  </button>
-                  <a routerLink="/alerts" [queryParams]="alertsQuery({ zoneId: f.zone.id })" class="rounded-lg bg-surface-container px-2.5 py-1.5 font-label-sm text-label-sm font-medium text-on-surface transition-colors hover:bg-surface-container-high">
-                    Anomalies
-                  </a>
-                </div>
-              </div>
-            } @else if (zones().length > 0) {
-              <div class="absolute right-4 top-4 z-30 w-64 max-w-[45%] rounded-xl bg-surface-container-lowest/95 p-space-md shadow-lg" data-testid="map-ok">
-                <div class="mb-1 flex items-center gap-1.5">
-                  <span class="material-symbols-outlined text-[18px] text-tertiary" style="font-variation-settings: 'FILL' 1;">check_circle</span>
-                  <span class="font-label-md text-label-md font-bold text-tertiary">Réseau nominal</span>
-                </div>
-                <p class="font-body-sm text-body-sm text-secondary">Aucune zone en alerte ni en état critique sur la période.</p>
-              </div>
-            }
-
-            @if (zones().length === 0) {
-              <p class="absolute inset-x-0 bottom-6 text-center font-body-sm text-body-sm text-secondary">Aucune zone connue (service des actifs).</p>
-            }
-          </div>
-
           <div class="flex flex-wrap items-center justify-between gap-2 bg-surface-container-low/50 px-space-lg py-space-md font-label-sm text-label-sm text-secondary">
             <div class="flex flex-wrap items-center gap-space-lg">
               <a [routerLink]="linkIfAllowed('telemetry', '/telemetry')" [queryParams]="incidentsQuery({ type: null, priority: null })" data-testid="kpi-sensors" class="{{ linkIfAllowed('telemetry', '/telemetry') ? 'hover:underline' : '' }}">
@@ -526,6 +447,8 @@
             </a>
           </section>
 
+          <details [open]="profile === 'admin'" class="rounded-xl bg-surface-container-lowest p-space-md shadow-sm">
+            <summary class="cursor-pointer font-label-md text-label-md font-semibold">État technique des sources</summary>
           <!-- Santé des services (état réel des sources lues par dashboard-service) -->
           <section class="flex flex-1 flex-col rounded-xl bg-surface-container-lowest p-space-lg shadow-sm" aria-labelledby="sources-title" data-testid="sources">
             <div class="mb-space-xs flex items-center justify-between pb-space-sm">
@@ -560,15 +483,12 @@
               }
             </ul>
           </section>
+          </details>
         </div>
       </div>
 
-      <!-- ===== Etat des zones ===== -->
-      <section>
-        <h2 class="mb-space-md font-headline-md text-headline-md font-bold text-on-surface">État des zones</h2>
-        <app-zone-cards [zones]="zones()" (select)="openZone($event)" />
-      </section>
-
+      <details class="rounded-xl bg-surface-container-lowest p-space-lg shadow-sm">
+        <summary class="cursor-pointer font-headline-md text-headline-md font-bold text-on-surface">Analyses détaillées</summary>
       <!-- ===== Rangée du bas ===== -->
       <div class="grid grid-cols-1 gap-space-xl lg:grid-cols-3">
 
@@ -700,6 +620,7 @@
           }
         </section>
       </div>
+      </details>
     }
   </div>
 </app-shell>

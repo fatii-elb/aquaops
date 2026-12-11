@@ -120,6 +120,19 @@ class InterventionSearchTests {
     }
 
     @Test
+    void technicienNePeutLireLesMissionsAutruiParIncidentOuId() throws Exception {
+        long mine = create(9250, "Equipe A", "tech-a");
+        long other = create(9250, "Equipe B", "tech-b");
+        mvc.perform(get("/api/assets/interventions").param("incidentId", "9250").with(as("technicien", "tech-a")))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1))
+            .andExpect(jsonPath("$[0].id").value((int) mine));
+        mvc.perform(get("/api/assets/interventions/" + other).with(as("technicien", "tech-a")))
+            .andExpect(status().isNotFound());
+        mvc.perform(get("/api/assets/interventions/" + mine).with(as("technicien", "tech-a")))
+            .andExpect(status().isOk());
+    }
+
+    @Test
     void operateurRefuse403EtSansJeton401() throws Exception {
         mvc.perform(get("/api/assets/interventions/search").with(as("operateur", "op1")))
             .andExpect(status().isForbidden());

@@ -108,6 +108,8 @@ services:
       # Read by the realm import (client "aquaops-audit"): without it the secret would be the literal placeholder.
       KEYCLOAK_AUDIT_CLIENT_SECRET: ${KEYCLOAK_AUDIT_CLIENT_SECRET:?KEYCLOAK_AUDIT_CLIENT_SECRET is required, see deploy/test/.env.example}
     volumes:
+      - keycloakdata:/opt/keycloak/data
+      - ../../docs/keycloak/themes/aquaops:/opt/keycloak/themes/aquaops:ro
       - ../../docs/keycloak:/opt/keycloak/data/import:ro   # realm export (E2), read only
     networks: [backend]
     # 127.0.0.1 by default (admin console through an SSH tunnel). Browsers
@@ -123,6 +125,24 @@ services:
       start_period: 30s
     restart: unless-stopped
 
+  keycloak-user-admin:
+    image: python:3.13.18-slim-bookworm@sha256:f0fa218d5b06f9b9235024fa061cde2cb141f726de52134471053d2d9b5324a3
+    command: ["python", "/bootstrap/provision-user-admin.py"]
+    environment:
+      KEYCLOAK_BASE_URL: http://keycloak:8180
+      KEYCLOAK_ADMIN: ${KEYCLOAK_ADMIN:?KEYCLOAK_ADMIN is required}
+      KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?KEYCLOAK_ADMIN_PASSWORD is required}
+    volumes:
+      - ../../docs/keycloak/provision-user-admin.py:/bootstrap/provision-user-admin.py:ro
+      - keycloak-user-admin-secret:/run/aquaops-user-admin
+    depends_on:
+      keycloak: { condition: service_started }
+    restart: "no"
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    networks: [backend]
+
+
   # The services wait for the infrastructure they use (merged into compose.yml).
   telemetry:
     depends_on:
@@ -130,11 +150,15 @@ services:
       kafka: { condition: service_healthy }
   assets:
     environment:
+      SPRING_CONFIG_IMPORT: "configtree:/run/aquaops-user-admin/"
       # Login audit (FR-24): assets-service copies Keycloak login events into audit_log.
       AUDIT_KEYCLOAK_ENABLED: "true"
       KEYCLOAK_BASE_URL: http://keycloak:8180
       KEYCLOAK_AUDIT_CLIENT_SECRET: ${KEYCLOAK_AUDIT_CLIENT_SECRET:?KEYCLOAK_AUDIT_CLIENT_SECRET is required, see deploy/test/.env.example}
+    volumes:
+      - keycloak-user-admin-secret:/run/aquaops-user-admin:ro
     depends_on:
+      keycloak-user-admin: { condition: service_completed_successfully }
       postgres: { condition: service_healthy }
       keycloak: { condition: service_healthy }
   detection:
@@ -157,3 +181,5 @@ services:
 volumes:
   pgdata:
   kafkadata:
+  keycloakdata:
+  keycloak-user-admin-secret:

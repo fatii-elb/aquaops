@@ -22,7 +22,7 @@ describe('InterventionList', () => {
     fixture.componentRef.setInput('incidentId', 7);
     fixture.componentRef.setInput('incidentClosed', closed);
     fixture.detectChanges();
-    http.expectOne((r) => r.url === '/api/assets/interventions' && r.params.get('incidentId') === '7').flush([planned]);
+    http.expectOne((r) => r.url === '/api/assets/interventions' && r.params.get('incidentId') === '7').flush(roles.includes('technicien') ? [{ ...planned, assignedTo: 'tech1' }, { ...planned, id: 4, assignedTo: 'tech2' }] : [planned]);
     fixture.detectChanges();
     return fixture;
   }
@@ -38,7 +38,7 @@ describe('InterventionList', () => {
     const el: HTMLElement = create(['technicien']).nativeElement;
     expect(el.querySelector('[data-testid="create-intervention"]')).toBeNull();
     expect(el.querySelector('[data-testid="assign-intervention"]')).toBeNull();
-    expect(el.querySelector('[data-testid="advance-intervention"]')).not.toBeNull();
+    expect(el.querySelectorAll('[data-testid="advance-intervention"]')).toHaveLength(1);
   });
 
   it('opérateur : aucune action (ni Créer, ni Affecter, ni Démarrer)', () => {

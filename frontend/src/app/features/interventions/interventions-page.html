@@ -1,10 +1,10 @@
-<app-shell title="Interventions" active="interventions">
+<app-shell [title]="isTechnicianOnly() ? 'Mes interventions' : 'Interventions'" active="interventions">
   <div class="mx-auto w-full max-w-7xl px-space-xl pb-space-3xl pt-space-xl">
     <p class="mb-space-lg font-body-md text-body-md text-secondary">
       @if (isTechnicianOnly()) {
-        Vos interventions : planifiées, en cours et terminées. Les plus récentes d'abord.
+        Vos missions affectées personnellement. Affichez le contexte de l’incident, puis démarrez ou terminez la mission.
       } @else {
-        Toutes les interventions du réseau : affectation aux équipes et suivi du statut. Les plus récentes d'abord.
+        Toutes les interventions du réseau. Pour en créer une, ouvrez un incident. Affectez ensuite une équipe et l’identifiant de connexion exact du technicien.
       }
     </p>
 
@@ -14,7 +14,15 @@
       </p>
     }
 
+    <section class="mb-space-md flex flex-wrap gap-space-sm" aria-label="Accès rapide par statut">
+      <button type="button" (click)="quickStatus('')" [attr.aria-pressed]="status === ''" class="rounded-lg px-space-md py-space-sm font-label-md font-semibold" [class.bg-primary]="status === ''" [class.text-on-primary]="status === ''" [class.bg-surface-container-high]="status !== ''">Toutes</button>
+      @for (s of statuses; track s) {
+        <button type="button" (click)="quickStatus(s)" [attr.aria-pressed]="status === s" class="rounded-lg px-space-md py-space-sm font-label-md font-semibold" [class.bg-primary]="status === s" [class.text-on-primary]="status === s" [class.bg-surface-container-high]="status !== s">{{ labels[s] }}</button>
+      }
+    </section>
     <!-- ===== Filtres ===== -->
+    <details [open]="!isTechnicianOnly()" class="mb-space-lg">
+      <summary class="mb-space-sm cursor-pointer font-label-md font-semibold text-secondary">Filtres de recherche</summary>
     <form (ngSubmit)="apply()" aria-label="Filtres des interventions" class="mb-space-lg grid grid-cols-1 items-end gap-space-md rounded-xl bg-surface-container-lowest p-space-lg shadow-sm md:grid-cols-2 lg:grid-cols-4">
       <label class="flex flex-col gap-1 lg:col-span-2">
         <span class="font-label-sm text-label-sm font-semibold uppercase tracking-wider text-secondary">Recherche</span>
@@ -71,6 +79,7 @@
           class="rounded-lg bg-surface-container-high px-space-lg py-space-sm font-label-md text-label-md font-semibold text-on-surface transition-colors hover:bg-surface-container-highest">Réinitialiser</button>
       </div>
     </form>
+    </details>
 
     @if (actionError()) {
       <p role="alert" data-testid="action-error"
@@ -85,8 +94,39 @@
         <app-state-block kind="error" [message]="error()!" (retry)="retry()" />
       } @else if (items().length === 0) {
         <app-state-block kind="empty" icon="engineering" title="Aucune intervention"
-          message="Aucune intervention ne correspond à ces filtres." />
+          [message]="emptyMessage()" />
       } @else {
+        @if (isTechnicianOnly()) {
+          <div class="grid gap-space-md p-space-md md:grid-cols-2" data-testid="mission-cards">
+            @for (item of items(); track item.id) {
+              <article class="flex flex-col gap-space-sm rounded-xl border border-outline-variant/40 bg-surface-container-low p-space-lg" data-testid="row">
+                <div class="flex flex-wrap items-center justify-between gap-space-sm">
+                  <strong class="font-headline-md text-headline-md text-primary">INT-{{ item.id }}</strong>
+                  <span class="rounded-full px-space-sm py-space-xs font-label-sm font-bold {{ statusClass(item.status) }}" data-testid="status">{{ labels[item.status] }}</span>
+                </div>
+                <button type="button" (click)="openContext(item)" [attr.aria-expanded]="context()?.missionId === item.id" data-testid="mission-context" class="self-start text-left font-label-md font-semibold text-primary hover:underline">{{ context()?.missionId === item.id ? 'Masquer' : 'Afficher' }} le contexte : INC-{{ item.incidentId }}</button>
+                @if (context(); as ctx) {
+                  @if (ctx.missionId === item.id) {
+                    <div class="flex flex-col gap-space-xs rounded-lg bg-surface-container-lowest p-space-md" data-testid="mission-context-details">
+                      @if (ctx.error) { <p class="text-error text-body-sm">Contexte indisponible. Fermez puis rouvrez pour réessayer.</p> }
+                      @else if (ctx.data; as inc) {
+                        <strong class="text-on-surface">{{ typeLabel(inc.type) }} · {{ priorityLabel(inc.priority) }}</strong>
+                        <span class="text-secondary text-body-sm">Zone {{ inc.zoneId }} @if (inc.sensorId) { · Capteur {{ inc.sensorId }} }</span>
+                        <p class="text-on-surface text-body-sm">{{ inc.description || 'Aucune description renseignée.' }}</p>
+                        <a [routerLink]="['/incidents', item.incidentId]" data-testid="incident-link" class="text-primary font-label-sm hover:underline">Ouvrir l’incident et son journal de bord</a>
+                      } @else { <p class="text-secondary text-body-sm" aria-live="polite">Chargement du contexte…</p> }
+                    </div>
+                  }
+                }
+                <span class="font-body-sm text-secondary">Équipe : {{ item.team ?? 'Non renseignée' }}</span>
+                <span class="font-body-sm text-secondary">Créée le {{ formatDateTime(item.createdAt) }}</span>
+                @if (canAdvance(item)) {
+                  <button type="button" data-testid="advance" [disabled]="busy()" (click)="advance(item)" class="mt-space-sm rounded-lg bg-primary px-space-md py-space-sm font-label-md font-semibold text-on-primary disabled:opacity-50">{{ next(item) === 'DONE' ? 'Terminer la mission' : 'Démarrer la mission' }}</button>
+                }
+              </article>
+            }
+          </div>
+        } @else {
         <table class="w-full text-left">
           <thead class="bg-surface-container-low">
             <tr class="font-label-sm text-label-sm uppercase tracking-wider text-secondary">
@@ -122,7 +162,7 @@
                       <div class="flex flex-wrap items-center gap-space-xs">
                         <input #team type="text" placeholder="Équipe" aria-label="Équipe" [value]="item.team ?? ''"
                           class="w-28 rounded-lg bg-surface-container-low px-space-sm py-space-xs font-body-sm text-body-sm focus:outline-none focus:ring-1 focus:ring-primary" />
-                        <input #tech type="text" placeholder="Technicien" aria-label="Technicien" [value]="item.assignedTo ?? ''"
+                        <input #tech type="text" placeholder="Identifiant Keycloak" aria-label="Identifiant Keycloak du technicien" [value]="item.assignedTo ?? ''"
                           class="w-28 rounded-lg bg-surface-container-low px-space-sm py-space-xs font-body-sm text-body-sm focus:outline-none focus:ring-1 focus:ring-primary" />
                         <button type="button" data-testid="assign" [disabled]="busy()" (click)="assign(item, team.value, tech.value)"
                           class="rounded-lg bg-surface-container-high px-space-sm py-space-xs font-label-md text-label-md font-semibold text-on-surface transition-colors hover:bg-surface-container-highest disabled:opacity-50">Affecter</button>
@@ -142,6 +182,7 @@
             }
           </tbody>
         </table>
+        }
         <app-pagination [page]="page()" [size]="size()" [total]="total()" (pageChange)="changePage($event)" (sizeChange)="changeSize($event)" />
       }
     </section>

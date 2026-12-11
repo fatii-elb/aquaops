@@ -39,8 +39,13 @@ public class InterventionController {
     public record StatusRequest(@NotNull InterventionStatus status) {}
 
     @GetMapping
-    public List<Intervention> all(@RequestParam(name = "incidentId", required = false) Long incidentId) {
-        return incidentId == null ? repo.findAll() : repo.findByIncidentId(incidentId);
+    public List<Intervention> all(@RequestParam(name = "incidentId", required = false) Long incidentId, Authentication auth) {
+        List<Intervention> items = incidentId == null ? repo.findAll() : repo.findByIncidentId(incidentId);
+        if (technicianOnly(auth)) {
+            String name = username(auth);
+            return items.stream().filter(i -> name != null && name.equals(i.assignedTo)).toList();
+        }
+        return items;
     }
 
     /** Une page de resultats de la recherche d'interventions. */
@@ -51,7 +56,7 @@ public class InterventionController {
      * Page « Interventions » : liste paginee, filtrable et triee (plus recentes d'abord).
      * Visibilite : superviseur et administrateur voient tout ; un technicien ne voit que ses
      * propres interventions (le filtre assignedTo est impose par le serveur) ; tout autre
-     * utilisateur recoit 403. La liste par incident (GET ?incidentId=) reste inchangee.
+     * utilisateur recoit 403. La liste par incident applique egalement le filtrage des techniciens.
      */
     @GetMapping("/search")
     public InterventionPage search(
@@ -130,14 +135,22 @@ public class InterventionController {
         return auth.getAuthorities().stream().map(GrantedAuthority::getAuthority).anyMatch(wanted::contains);
     }
 
+    private static boolean technicianOnly(Authentication auth) {
+        return hasAnyRole(auth, "ROLE_technicien") && !hasAnyRole(auth, "ROLE_superviseur", "ROLE_administrateur");
+    }
+
     private static String username(Authentication auth) {
         return auth instanceof JwtAuthenticationToken t ? t.getToken().getClaimAsString("preferred_username") : null;
     }
 
     @GetMapping("/{id}")
-    public Intervention one(@PathVariable Long id) {
-        return repo.findById(id).orElseThrow(() ->
+    public Intervention one(@PathVariable Long id, Authentication auth) {
+        Intervention item = repo.findById(id).orElseThrow(() ->
             new ResponseStatusException(HttpStatus.NOT_FOUND, "Intervention introuvable"));
+        if (technicianOnly(auth) && (username(auth) == null || !username(auth).equals(item.assignedTo))) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Intervention introuvable");
+        }
+        return item;
     }
 
     /** Cree une intervention Planifiee, liee a un incident, sans equipe ni technicien. */
@@ -159,7 +172,7 @@ public class InterventionController {
     @PutMapping("/{id}/assign")
     @Transactional
     public Intervention assign(@PathVariable Long id, @Valid @RequestBody AssignRequest r) {
-        Intervention i = one(id);
+        Intervention i = repo.findById(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Intervention introuvable"));
         if (i.status == InterventionStatus.DONE)
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Intervention deja terminee");
         i.team = r.team().trim();
@@ -178,7 +191,7 @@ public class InterventionController {
     @Transactional
     public Intervention changeStatus(@PathVariable Long id, @Valid @RequestBody StatusRequest r,
                                      Authentication auth) {
-        Intervention i = one(id);
+        Intervention i = repo.findById(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Intervention introuvable"));
         if (!canChangeStatus(auth, i))
             throw new ResponseStatusException(HttpStatus.FORBIDDEN,
                 "Seul le technicien assigne ou un superviseur peut changer le statut");

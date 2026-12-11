@@ -25,7 +25,7 @@ export type PageKey =
 
 /** null : toute personne connectée (authGuard) ; sinon : l'un des rôles listés (roleGuard). */
 export const PAGE_ROLES: Readonly<Record<PageKey, readonly Role[] | null>> = {
-  dashboard: null,
+  dashboard: ['administrateur', 'superviseur', 'operateur'],
   incidents: null,
   alerts: null,
   notifications: null,
@@ -63,4 +63,19 @@ const ROLE_LABELS: ReadonlyArray<[Role, string]> = [
 /** Libellé du rôle le plus élevé de l'utilisateur, affiché sous son nom. */
 export function roleLabel(hasAnyRole: HasAnyRole): string {
   return ROLE_LABELS.find(([role]) => hasAnyRole([role]))?.[1] ?? 'Utilisateur';
+}
+
+/** Le technicien terrain arrive sur ses missions ; les profils mixtes gardent la supervision. */
+export function homePath(hasAnyRole: HasAnyRole): string {
+  return hasAnyRole(['technicien']) && !hasAnyRole(['administrateur', 'superviseur', 'operateur'])
+    ? '/interventions' : '/dashboard';
+}
+
+/** Navigation quotidienne : les droits d'accès directs restent définis par PAGE_ROLES. */
+export function showInMenu(page: PageKey, hasAnyRole: HasAnyRole): boolean {
+  if (!canAccessPage(page, hasAnyRole)) return false;
+  if (homePath(hasAnyRole) === '/interventions') {
+    return page === 'interventions' || page === 'notifications';
+  }
+  return true;
 }

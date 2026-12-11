@@ -54,6 +54,7 @@ case "$1" in
     # Full resolved config (deploy-test.sh keeps it in memory, never prints it).
     printf 'services:\n  gateway:\n    environment:\n      DB_PASSWORD: mock-resolved-password\n'; exit 0 ;;
   pull) exit 0 ;;
+  ps) exit 0 ;;
   up)   exit 0 ;;
   port) echo "127.0.0.1:8080"; exit 0 ;;
   *) echo "mock compose: unexpected $1" >&2; exit 99 ;;

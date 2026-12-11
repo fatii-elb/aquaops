@@ -2,9 +2,11 @@
 
 Carte [TECH] déploiement · E5.
 
-Une seule commande démarre PostgreSQL, Kafka et Keycloak. Les services Java
-continuent de se lancer avec `./mvnw spring-boot:run` et trouvent l'infrastructure
-sur `localhost`, avec leurs valeurs par défaut : rien à configurer.
+Depuis la racine, `bash deploy/start-local.sh` démarre PostgreSQL, Kafka et Keycloak,
+migre une ancienne installation H2 si nécessaire et provisionne automatiquement
+la gestion des comptes. `bash deploy/start-assets.sh` lance ensuite Assets avec
+le secret validé. Les autres services Java gardent `./mvnw spring-boot:run`.
+Voir [la procédure de gestion des comptes](../docs/keycloak/user-management.md).
 
 Prérequis : Docker Desktop (ou Docker Engine avec le plugin `compose`).
 
@@ -16,11 +18,14 @@ Prérequis : Docker Desktop (ou Docker Engine avec le plugin `compose`).
 | `kafka` | 9092 | Topics `sensor-readings`, `anomaly-detected`, `incident-events` (créés automatiquement au démarrage) |
 | `kafka-init` | - | Crée les 3 topics au démarrage, puis s'arrête (état `Exited (0)`, c'est normal) |
 | `keycloak` | 8180 | Connexion et rôles, realm `aquaops` importé au démarrage. Console : http://localhost:8180/admin |
+| `keycloak-user-admin` | - | Provisionne le client de gestion des utilisateurs, vérifie les droits et s’arrête (Exited 0). |
 | `eureka` | 8761 | **Optionnel** (profil `eureka`, ne démarre pas avec `up -d`) : registre des services. `docker compose --profile eureka up -d --build eureka`, tableau de bord http://localhost:8761. Voir `services/eureka-server/README.md`. |
 
 ## Commandes
 
-Toutes se lancent depuis le dossier `deploy/` :
+Pour une mise à niveau depuis une version sans volume Keycloak, utiliser
+**`bash deploy/start-local.sh` depuis la racine** avant toute recréation.
+Les commandes d’inspection suivantes se lancent depuis le dossier `deploy/` :
 
 ```bash
 cd deploy
@@ -28,35 +33,34 @@ cd deploy
 
 | Commande | Ce qu'elle fait |
 | --- | --- |
-| `docker compose up -d` | Télécharge les images si besoin, crée et démarre PostgreSQL, Kafka et Keycloak en arrière-plan (`-d`). Un conteneur `kafka-init` crée ensuite les 3 topics, puis s'arrête. |
+| `docker compose up -d` | Démarre une installation neuve ou déjà migrée. Pour une ancienne installation, utiliser d'abord `bash start-local.sh` ; il attend aussi la fin du provisionnement. |
 | `docker compose ps` | Liste les conteneurs en cours. PostgreSQL et Kafka affichent `healthy` quand ils sont prêts. Ajouter `-a` pour voir aussi `kafka-init`, arrêté. |
 | `docker compose logs -f` | Affiche les journaux et les suit en direct (`-f`). Ajouter un nom pour un seul service : `docker compose logs -f keycloak`. Ctrl+C pour quitter, les conteneurs continuent de tourner. |
-| `docker compose down` | Arrête et supprime les conteneurs. **Les données PostgreSQL sont gardées** dans le volume `pgdata`. |
-| `docker compose down -v` | Pareil, **et supprime le volume** (`-v`) : toutes les données PostgreSQL sont effacées. Au prochain `up -d`, les 4 bases sont recréées vides. |
+| `docker compose down` | Arrête et supprime les conteneurs. PostgreSQL et Keycloak restent dans leurs volumes nommés. |
+| `docker compose down -v` | **Destructif** : efface PostgreSQL, les comptes Keycloak et le secret technique. Ne pas utiliser pour une mise à niveau. |
 
 > **Avertissement : correction du 3 novembre 2026.** La base `aquaops_notifications`
 > manquait. Les scripts de `postgres-init/` ne s'exécutent que sur un volume vide :
 > si tu as lancé le compose avant cette correction, fais `docker compose down -v`
-> puis `docker compose up -d` pour que la nouvelle base soit créée. Attention,
-> `down -v` efface aussi les données des autres bases.
+> puis `docker compose up -d` uniquement pour une remise à zéro volontaire.
+> Préférer créer la base manquante sans supprimer de données ; `down -v` efface aussi Keycloak.
 
 ## Au quotidien : `stop`/`start` ou `down`/`up` ?
 
 | Commandes | Conteneurs | Données PostgreSQL | Utilisateurs Keycloak | Messages Kafka |
 | --- | --- | --- | --- | --- |
 | `docker compose stop` puis `docker compose start` | Arrêtés, puis redémarrés | Gardées | Gardés | Gardés |
-| `docker compose down` puis `docker compose up -d` | Supprimés, puis recréés | Gardées (volume nommé `pgdata`) | **Perdus** | Perdus |
+| `docker compose down` puis `docker compose up -d` | Supprimés, puis recréés | Gardées | Gardés (après migration vers `keycloakdata`) | Perdus |
 
 - **`stop`/`start` garde tout** : les conteneurs sont seulement mis en pause, rien n'est supprimé.
-- **`down` supprime les conteneurs.** PostgreSQL ne perd rien, car ses données
-  sont dans le volume nommé `pgdata`, qui existe en dehors du conteneur.
-  Keycloak, lui, perd ses utilisateurs : en mode `start-dev`, sa base est stockée
-  *dans* le conteneur. Au `up -d` suivant, le realm `aquaops` est réimporté
-  (clients, rôles), mais les utilisateurs créés à la main ont disparu.
+- **`down` conserve les volumes** PostgreSQL et Keycloak. Le volume
+  `keycloak-user-admin-secret` conserve le secret validé. Le realm existant
+  n'est pas réimporté ni écrasé à chaque démarrage.
+- **`down -v` détruit les données** : ne jamais l’utiliser pour appliquer un
+  correctif. Les sauvegardes de migration séparées doivent être protégées.
 
-**Recommandation : `stop`/`start` pour le travail courant.** Réserver `down`
-(et `down -v`) aux remises à zéro volontaires, par exemple après une
-modification de `docker-compose.yml` ou de `postgres-init/`.
+**Recommandation :** `stop`/`start` au quotidien ; utiliser le lanceur de
+migration pour la première mise à niveau depuis une version sans volume.
 
 ## Vérifier que tout fonctionne
 
@@ -122,9 +126,8 @@ celles des `application.yml` des services. `docker compose up -d` marche tel que
   realm, ses clients, ses rôles et 4 utilisateurs de test (`admin1`, `superviseur1`, `operateur1`,
   `technicien1`, mots de passe temporaires : voir `docs/keycloak/README.md`). Console :
   http://localhost:8180/admin (identifiant `admin`, mot de passe `admin` par défaut,
-  modifiables avec `KEYCLOAK_ADMIN` et `KEYCLOAK_ADMIN_PASSWORD`). Un utilisateur créé à la main
-  dans la console est perdu au prochain `down` : l'ajouter au fichier du realm.
-- **Keycloak perd ses utilisateurs après un `down`** : voir « Au quotidien » plus haut.
+  modifiables avec `KEYCLOAK_ADMIN` et `KEYCLOAK_ADMIN_PASSWORD`). Les utilisateurs créés via AquaOps sont conservés dans le volume Keycloak.
+- **Keycloak conserve ses utilisateurs après un `down`** si le volume persistant est installé ; `down -v` reste destructif.
 - **Kafka perd ses messages après un `down`.** Il n'a pas de volume nommé : ses
   topics et leurs messages sont stockés dans le conteneur, que `docker compose down`
   supprime. Ce n'est pas grave en local : les 3 topics sont recréés

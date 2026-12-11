@@ -83,6 +83,18 @@ class SecurityRolesTests {
     }
 
     @Test
+    void gestionIdentitesReserveeAdministrateur() throws Exception {
+        mvc.perform(get("/api/assets/users")).andExpect(status().isUnauthorized());
+        for (String r : List.of("operateur", "superviseur", "technicien")) {
+            mvc.perform(get("/api/assets/users").with(role(r))).andExpect(status().isForbidden());
+            mvc.perform(post("/api/assets/users").with(role(r)).contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isForbidden());
+            mvc.perform(put("/api/assets/users/u1/role").with(role(r)).contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isForbidden());
+        }
+    }
+
+    @Test
     void convertisseurLitLesRolesKeycloak() {
         Jwt jwt = new Jwt("token", Instant.now(), Instant.now().plusSeconds(60),
             Map.of("alg", "none"),

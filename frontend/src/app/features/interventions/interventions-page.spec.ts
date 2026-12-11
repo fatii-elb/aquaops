@@ -133,6 +133,19 @@ describe('InterventionsPage', () => {
     expect(el.querySelector('[data-testid="assign"]')).toBeNull();
     expect(el.querySelector('[data-testid="filter-technician"]')).toBeNull();
     expect(el.querySelectorAll('[data-testid="advance"]').length).toBe(1);
+    expect(el.querySelector('[data-testid="mission-cards"]')).not.toBeNull();
+    expect(el.querySelectorAll('[data-testid="row"]').length).toBe(1);
+  });
+
+  it('technicien : le contexte est chargé à la demande depuis le service incidents', () => {
+    const fixture = create(['technicien'], 'tech1');
+    searches()[0].flush(page([row({ assignedTo: 'tech1' })]));
+    fixture.detectChanges();
+    http.expectNone('/api/incidents/7');
+    (fixture.nativeElement.querySelector('[data-testid="mission-context"]') as HTMLButtonElement).click();
+    http.expectOne('/api/incidents/7').flush({ id: 7, zoneId: 12, type: 'PUMP_FAULT', priority: 'HIGH', sensorId: 'S-2', description: 'Contrôler la pompe' });
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('[data-testid="mission-context-details"]')?.textContent).toContain('Contrôler la pompe');
   });
 
   it('Démarrer envoie PUT IN_PROGRESS ; un 403 affiche le message de refus', () => {

@@ -9,7 +9,7 @@ import { AuthService } from './auth.service';
 import { CanAccessDirective } from './can-access.directive';
 import { AppShell } from './layout/app-shell';
 import { EVENT_SOURCE_FACTORY } from './notification-stream';
-import { PAGE_ROLES, PageKey, Role, canAccessPage, roleLabel } from './permissions';
+import { PAGE_ROLES, PageKey, Role, canAccessPage, homePath, roleLabel } from './permissions';
 
 /** Menu attendu par rôle, dans l'ordre d'affichage. Toute page absente doit être masquée (pas grisée). */
 const EXPECTED_MENU: Record<Role, string[]> = {
@@ -22,7 +22,7 @@ const EXPECTED_MENU: Record<Role, string[]> = {
     '/interventions', '/reports', '/observability', '/audit',
   ],
   operateur: ['/dashboard', '/rules', '/telemetry', '/alerts', '/notifications', '/incidents'],
-  technicien: ['/dashboard', '/alerts', '/notifications', '/incidents', '/interventions'],
+  technicien: ['/interventions', '/notifications'],
 };
 
 const ROLES = Object.keys(EXPECTED_MENU) as Role[];
@@ -152,4 +152,9 @@ describe('CanAccessDirective', () => {
   it('affiche le lien quand le rôle y a droit', () => {
     expect(render(['administrateur']).querySelector('[data-testid="assets"]')).not.toBeNull();
   });
+});
+
+describe("Accueil par rôle", () => {
+  it("ouvre les missions pour un technicien seul", () => expect(homePath(hasAny(["technicien"]))).toBe("/interventions"));
+  it("conserve la supervision pour un profil mixte", () => expect(homePath(hasAny(["technicien", "superviseur"]))).toBe("/dashboard"));
 });
