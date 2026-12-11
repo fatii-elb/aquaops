@@ -3,6 +3,8 @@ import { AuthService } from '../../../core/auth.service';
 import { CanAccessDirective } from '../../../core/can-access.directive';
 import { NotificationStream } from '../../../core/notification-stream';
 import { RouterLink } from '@angular/router';
+import { InterventionApi } from '../../interventions/intervention-api';
+import { Intervention } from '../../interventions/intervention.model';
 import { InterventionList } from '../../interventions/intervention-list';
 import { IncidentApi, errorMessage } from '../incident-api';
 import {
@@ -32,6 +34,7 @@ import { ZoneNames } from '../zone-names';
 })
 export class IncidentPanel {
   private api = inject(IncidentApi);
+  private missions = inject(InterventionApi);
   private auth = inject(AuthService);
   private stream = inject(NotificationStream);
   protected zones = inject(ZoneNames);
@@ -46,6 +49,18 @@ export class IncidentPanel {
   protected readonly error = signal<string | null>(null);
   protected readonly busy = signal(false);
   protected readonly assignee = signal('');
+  protected readonly technicians = signal<{ username: string; firstName: string; lastName: string }[]>([]);
+  protected readonly directoryLoading = signal(false);
+  protected readonly directoryError = signal(false);
+  protected readonly missionRevision = signal(0);
+  protected readonly missionError = signal<string | null>(null);
+  protected readonly currentMissions = signal<Intervention[] | null>(null);
+  protected readonly canRepairMission = computed(() => {
+    const inc = this.incident(), items = this.currentMissions();
+    return inc?.status === 'ASSIGNED' && !!inc.assignee && this.auth.hasAnyRole(['administrateur', 'superviseur']) &&
+      (!!this.missionError() || (items !== null && !items.some(item => item.status !== 'DONE' && item.assignedTo === inc.assignee)));
+  });
+  protected missionsLoaded(items: Intervention[]): void { this.currentMissions.set(items); }
   protected readonly commentText = signal('');
 
   private readonly next = computed(() => {
@@ -84,6 +99,30 @@ export class IncidentPanel {
     });
   }
 
+  protected loadTechnicians(): void {
+    this.directoryLoading.set(true);
+    this.directoryError.set(false);
+    this.technicians.set([]);
+    this.missions.technicians().subscribe({
+      next: users => { this.technicians.set(users); this.directoryLoading.set(false); },
+      error: () => { this.directoryError.set(true); this.directoryLoading.set(false); },
+    });
+  }
+
+  protected repairMission(): void {
+    const current = this.incident();
+    if (!current?.assignee || !this.canRepairMission() || this.busy()) return;
+    this.busy.set(true);
+    this.missionError.set(null);
+    this.missions.ensureMission(current.id, current.assignee).subscribe({
+      next: result => {
+        this.busy.set(false);
+        if (current.id === this.incidentId()) { this.incident.set(result.incident); this.missionRevision.update(n => n + 1); this.loadHistory(current.id); this.changed.emit(); }
+      },
+      error: err => { this.busy.set(false); this.missionError.set(errorMessage(err, 'Mission non synchronisée. Vérifiez le technicien et réessayez.')); },
+    });
+  }
+
   private load(id: number): void {
     if (this.incident()?.id !== id) {
       this.incident.set(null);
@@ -92,6 +131,8 @@ export class IncidentPanel {
       this.error.set(null);
       this.assignee.set('');
       this.commentText.set('');
+      this.missionError.set(null);
+      this.currentMissions.set(null);
     }
     this.api.get(id).subscribe({
       next: (incident) => {
@@ -99,6 +140,7 @@ export class IncidentPanel {
           return;
         }
         this.incident.set(incident);
+        if (incident.status === 'CONFIRMED' && this.auth.hasAnyRole(['administrateur', 'superviseur']) && !this.directoryLoading() && !this.technicians().length && !this.directoryError()) this.loadTechnicians();
         this.notFound.set(false);
         if (incident.assignee && !this.assignee()) {
           this.assignee.set(incident.assignee);
@@ -131,16 +173,39 @@ export class IncidentPanel {
     let assignee = current.assignee;
     if (status === 'ASSIGNED') {
       assignee = this.assignee().trim();
-      if (!assignee) {
+      if (!assignee || !this.technicians().some(t => t.username === assignee)) {
         this.error.set('Indique le technicien à affecter.');
         return;
       }
     }
     this.error.set(null);
     this.busy.set(true);
+    if (status === 'ASSIGNED' && assignee) {
+      this.missionError.set(null);
+      this.missions.ensureMission(current.id, assignee).subscribe({
+        next: result => {
+          this.busy.set(false);
+          if (current.id !== this.incidentId()) return;
+          this.incident.set(result.incident);
+          this.loadHistory(current.id);
+          this.missionRevision.update(n => n + 1);
+          this.changed.emit();
+        },
+        error: err => {
+          this.busy.set(false);
+          if (current.id !== this.incidentId()) return;
+          this.missionError.set(errorMessage(err, 'Affectation non confirmée. Vérifiez l’état de l’incident et réessayez.'));
+          this.load(current.id); // Une réponse perdue peut cacher un commit distant.
+          this.missionRevision.update(n => n + 1);
+          this.changed.emit();
+        },
+      });
+      return;
+    }
     this.api.update(current.id, { status, assignee, actor: this.auth.username || 'anonyme' }).subscribe({
       next: (updated) => {
         this.incident.set(updated);
+        if (updated.status === 'CONFIRMED' && this.auth.hasAnyRole(['administrateur', 'superviseur']) && !this.directoryLoading() && !this.technicians().length) this.loadTechnicians();
         this.busy.set(false);
         this.loadHistory(updated.id);
         this.changed.emit();

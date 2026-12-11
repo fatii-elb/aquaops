@@ -16,7 +16,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 /** Traduit les erreurs de l'API des regles en reponses JSON : 400 {errors}, 403, 404, 409 {code, currentVersion}. */
-@RestControllerAdvice(assignableTypes = RuleAdminController.class)
+@RestControllerAdvice(assignableTypes = {RuleAdminController.class, ma.aquaops.detection.threshold.ThresholdController.class})
 public class RuleAdminExceptionHandler {
 
     private final ApplicationEventPublisher events;

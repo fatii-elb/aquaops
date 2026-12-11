@@ -24,8 +24,8 @@
           @if (item.link) {
             <a
               [routerLink]="item.link"
-              [attr.aria-current]="active() === item.key ? 'page' : null"
-              class="flex items-center justify-between px-space-md py-space-sm rounded-xl transition-colors {{ active() === item.key ? 'bg-primary-container text-on-primary-container font-semibold' : 'text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface' }}"
+              [attr.aria-current]="activeMenu(item.key) ? 'page' : null"
+              class="flex items-center justify-between px-space-md py-space-sm rounded-xl transition-colors {{ activeMenu(item.key) ? 'bg-primary-container text-on-primary-container font-semibold' : 'text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface' }}"
             >
               <div class="flex items-center gap-space-md">
                 <span class="material-symbols-outlined text-[20px]">{{ item.icon }}</span>
@@ -35,7 +35,7 @@
                 <span class="px-2 py-0.5 rounded-full font-label-sm text-label-sm bg-error text-on-error font-bold" data-testid="nav-unread"
                   [attr.aria-label]="center.unreadCount() + ' notifications non lues'">{{ center.unreadCount() }}</span>
               }
-              @if (item.key === 'alerts' && alertsCount()) {
+              @if (item.key === 'incidents' && alertsCount()) {
                 <span class="px-2 py-0.5 rounded-full font-label-sm text-label-sm bg-secondary-container text-on-secondary-container font-bold" data-testid="alerts-count"
                   [attr.aria-label]="alertsCount() + ' anomalies ouvertes'">{{ alertsCount() }}</span>
               }
@@ -147,6 +147,14 @@
     </header>
 
     <main class="min-h-screen w-full bg-background pt-16">
+      @if (sectionTabs().length > 1) {
+        <div class="mx-space-xl mt-space-lg flex flex-wrap gap-space-xs rounded-xl bg-surface-container-lowest p-space-sm shadow-sm" aria-label="Sections métier" data-testid="section-tabs">
+          @for (tab of sectionTabs(); track tab.key) {
+            <a [routerLink]="tab.link" [attr.aria-current]="active() === tab.key ? 'page' : null"
+              class="rounded-lg px-space-md py-space-sm font-label-md text-label-md font-semibold {{ active() === tab.key ? 'bg-primary text-on-primary' : 'text-on-surface hover:bg-surface-container-low' }}">{{ tab.label }}</a>
+          }
+        </div>
+      }
       <ng-content />
     </main>
   </div>

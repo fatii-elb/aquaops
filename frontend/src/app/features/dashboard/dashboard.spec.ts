@@ -206,7 +206,7 @@ describe('Dashboard', () => {
 
   it('administrateur : tuiles et raccourcis mènent vers Télémétrie, Actifs et Seuils', async () => {
     const el = await createAs('administrateur');
-    expect(q(el, 'role-priorities')?.textContent).toContain('Sources de données accessibles');
+    expect(q(el, 'role-priorities')?.textContent).toContain('Disponibilité des données');
     expect(q(el, 'kpi-flow')?.getAttribute('href')).toBe('/telemetry');
     expect(q(el, 'kpi-reservoirs')?.getAttribute('href')).toBe('/assets');
     expect(q(el, 'kpi-sensors')?.getAttribute('href')).toContain('/telemetry');
@@ -268,7 +268,7 @@ describe('Dashboard', () => {
     expect(q(el, 'donut-total')?.textContent).toContain('4');
     expect(q(el, 'network-map')).toBeNull();
     expect(el.textContent).toContain('État des zones');
-    expect(el.querySelectorAll('[data-source]').length).toBe(4);
+    expect(el.querySelectorAll('[data-source]').length).toBe(0);
     // Météo, réservoirs et qualité de l'eau : valeurs du backend
     expect(q(el, 'weather')?.textContent).toContain('22°C • Ciel dégagé');
     expect(q(el, 'weather')?.textContent).toContain('Rabat');
@@ -316,11 +316,11 @@ describe('Dashboard', () => {
       );
     const fixture = await create();
     const el: HTMLElement = fixture.nativeElement;
-    expect(q(el, 'partial')?.textContent).toContain('incidents');
+    expect(q(el, 'partial')?.textContent).toContain('Certaines données ne sont pas disponibles');
     expect(q(el, 'kpi-incidents')?.textContent).toContain('—');
     expect(q(el, 'kpi-mttr')?.textContent).toContain('—');
-    expect(q(el, 'sources')?.textContent).toContain('Indisponible');
-    expect(q(el, 'sources')?.textContent).toContain('HTTP 503');
+    expect(q(el, 'sources')).toBeNull();
+    expect(el.textContent).not.toContain('HTTP 503');
     fixture.destroy();
   });
 

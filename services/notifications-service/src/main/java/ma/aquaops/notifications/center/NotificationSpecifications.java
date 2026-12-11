@@ -14,9 +14,14 @@ final class NotificationSpecifications {
     }
 
     static Specification<NotificationEntity> visibleTo(Viewer viewer) {
-        return (root, query, cb) -> viewer.seesEverything()
-            ? cb.conjunction()
-            : (viewer.username() == null ? cb.disjunction() : cb.equal(root.get("assignedTo"), viewer.username()));
+        return (root, query, cb) -> {
+            var manual = cb.equal(root.get("type"), "MANUAL_MESSAGE");
+            var personal = viewer.userId() == null ? cb.disjunction()
+                : cb.equal(root.get("recipientId"), viewer.userId());
+            var automatic = viewer.seesEverything() ? cb.conjunction()
+                : (viewer.username() == null ? cb.disjunction() : cb.equal(root.get("assignedTo"), viewer.username()));
+            return cb.or(cb.and(manual, personal), cb.and(cb.not(manual), automatic));
+        };
     }
 
     static Specification<NotificationEntity> matching(NotificationQuery f, Viewer viewer) {

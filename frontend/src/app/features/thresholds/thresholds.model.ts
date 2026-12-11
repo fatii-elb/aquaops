@@ -21,11 +21,13 @@ export interface ZoneThresholdView {
   thresholds: ThresholdValues;
   updatedAt: string | null;
   updatedBy: string | null;
+  editable?: boolean;
 }
 
 /** GET /api/detection/thresholds : valeurs par défaut et zones personnalisées. */
 export interface ThresholdsResponse {
   defaults: ThresholdValues;
+  defaultsEditable?: boolean;
   zones: ZoneThresholdView[];
 }
 
@@ -48,7 +50,7 @@ export const THRESHOLD_FIELDS: readonly ThresholdField[] = [
     help: 'Fuite probable si la pression reste sous ce seuil…' },
   { key: 'leakDurationSeconds', label: 'Durée de pression basse', unit: 's', min: 1, max: 3600, minIncluded: true, integer: true, step: 1,
     help: '…pendant cette durée…' },
-  { key: 'leakMaxFlow', label: 'Débit maximal', unit: '', min: 0, max: 100000, minIncluded: false, integer: false, step: 1,
+  { key: 'leakMaxFlow', label: 'Débit maximal', unit: 'm³/h', min: 0, max: 100000, minIncluded: false, integer: false, step: 1,
     help: '…et que le débit dépasse ce seuil.' },
   { key: 'silenceThresholdSeconds', label: 'Délai de silence d’un capteur', unit: 's', min: 1, max: 3600, minIncluded: true, integer: true, step: 1,
     help: 'Capteur silencieux si aucune mesure depuis ce délai.' },

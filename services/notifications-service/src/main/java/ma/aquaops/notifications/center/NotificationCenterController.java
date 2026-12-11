@@ -26,9 +26,9 @@ import org.springframework.web.server.ResponseStatusException;
 public class NotificationCenterController {
 
     private static final Set<String> TYPES = Set.of("INCIDENT_CREATED", "INCIDENT_CONFIRMED", "INCIDENT_ASSIGNED",
-        "INCIDENT_STATUS_CHANGED", "INCIDENT_RESOLVED", "INCIDENT_CLOSED", NotificationFactory.TYPE_ANOMALY);
+        "INCIDENT_STATUS_CHANGED", "INCIDENT_RESOLVED", "INCIDENT_CLOSED", NotificationFactory.TYPE_ANOMALY, "MANUAL_MESSAGE");
     private static final Set<String> SEVERITIES = Set.of("LOW", "MEDIUM", "HIGH", "CRITICAL", "UNKNOWN");
-    private static final Set<String> CATEGORIES = Set.of("INCIDENT", "ANOMALY");
+    private static final Set<String> CATEGORIES = Set.of("INCIDENT", "ANOMALY", "MESSAGE");
 
     private final NotificationCenterService service;
 

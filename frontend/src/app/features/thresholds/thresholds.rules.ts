@@ -47,6 +47,7 @@ export interface ThresholdRow {
   thresholds: ThresholdValues;
   updatedAt: string | null;
   updatedBy: string | null;
+  editable?: boolean;
 }
 
 /**
@@ -64,13 +65,14 @@ export function buildRows(zones: ZoneInfo[], response: ThresholdsResponse): Thre
       thresholds: own?.thresholds ?? response.defaults,
       updatedAt: own?.updatedAt ?? null,
       updatedBy: own?.updatedBy ?? null,
+      ...(own?.editable !== undefined || response.defaultsEditable !== undefined ? { editable: own?.editable ?? response.defaultsEditable } : {}),
     };
   });
   const known = new Set(zones.map((z) => z.id));
   for (const own of response.zones) {
     if (!known.has(own.zoneId)) {
       rows.push({ zoneId: own.zoneId, name: `Zone ${own.zoneId}`, custom: own.custom, thresholds: own.thresholds,
-        updatedAt: own.updatedAt, updatedBy: own.updatedBy });
+        updatedAt: own.updatedAt, updatedBy: own.updatedBy, ...(own.editable !== undefined ? { editable: own.editable } : {}) });
     }
   }
   return rows.sort((a, b) => a.zoneId - b.zoneId);

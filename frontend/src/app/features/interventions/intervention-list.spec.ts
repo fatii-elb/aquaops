@@ -27,10 +27,11 @@ describe('InterventionList', () => {
     return fixture;
   }
 
-  it('superviseur : voit Créer et Affecter', () => {
+  it('superviseur : une mission non affectée ne propose aucune deuxième saisie', () => {
     const el: HTMLElement = create(['superviseur']).nativeElement;
-    expect(el.querySelector('[data-testid="create-intervention"]')).not.toBeNull();
-    expect(el.querySelector('[data-testid="assign-intervention"]')).not.toBeNull();
+    expect(el.querySelector('[data-testid="create-intervention"]')).toBeNull();
+    expect(el.querySelector('[data-testid="assign-intervention"]')).toBeNull();
+    expect(el.querySelector('[data-testid="advance-intervention"]')).toBeNull();
     expect(el.querySelector('[data-testid="intervention-status"]')?.textContent).toContain('Planifiée');
   });
 

@@ -26,7 +26,9 @@ function render(count: number | null): HTMLElement {
 
 describe('AppShell : Alertes & Anomalies (FE-9)', () => {
   it("l'entrée du menu est un lien vers /alerts", () => {
-    expect(render(null).querySelector('nav a[href="/alerts"]')).not.toBeNull();
+    const el = render(null);
+    expect(el.querySelector('nav a[href="/alerts"]')).toBeNull();
+    expect(el.querySelector('[data-testid="section-tabs"] a[href="/alerts"]')).not.toBeNull();
   });
 
   it('affiche le nombre d’anomalies ouvertes', () => {

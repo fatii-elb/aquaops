@@ -23,10 +23,10 @@ describe('AppShell : liens des pages d\'attente (FE-6)', () => {
     fixture.detectChanges();
     const el: HTMLElement = fixture.nativeElement;
     // Télémétrie, Rapports et Observabilité ont un guard de rôle : ils ne sont plus proposés à un rôle sans droit.
-    for (const href of ['/incidents', '/alerts', '/notifications']) {
+    for (const href of ['/incidents']) {
       expect(el.querySelector(`nav a[href="${href}"]`), href).not.toBeNull();
     }
-    for (const href of ['/dashboard', '/telemetry', '/reports', '/observability']) {
+    for (const href of ['/dashboard', '/telemetry', '/reports', '/observability', '/alerts', '/notifications']) {
       expect(el.querySelector(`nav a[href="${href}"]`), href).toBeNull();
     }
   });
@@ -48,7 +48,7 @@ describe('AppShell : liens des pages d\'attente (FE-6)', () => {
     expect(el.querySelector('nav a[href="/observability"]')).toBeNull();
   });
 
-  it('Observabilité est visible pour un superviseur (FE-11)', () => {
+  it('Observabilité est masquée pour un superviseur (FE-11)', () => {
     TestBed.configureTestingModule({
       imports: [AppShell],
       providers: [
@@ -62,7 +62,7 @@ describe('AppShell : liens des pages d\'attente (FE-6)', () => {
     const fixture = TestBed.createComponent(AppShell);
     fixture.detectChanges();
     const el: HTMLElement = fixture.nativeElement;
-    expect(el.querySelector('nav a[href="/observability"]')).not.toBeNull();
+    expect(el.querySelector('nav a[href="/observability"]')).toBeNull();
   });
 });
 describe('AppShell : liens réservés selon le rôle (FE-4)', () => {

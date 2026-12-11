@@ -30,7 +30,7 @@ export class NotificationDetail {
     return at ? new Date(at).toLocaleString('fr-FR') : 'Inconnue';
   });
   protected readonly sourceLabel = computed(() =>
-    this.item().category === 'ANOMALY_DETECTED' ? 'Service de détection' : 'Service des incidents',
+    this.item().category === 'MANUAL_MESSAGE' ? 'Message d’un collaborateur' : this.item().category === 'ANOMALY_DETECTED' ? 'Service de détection' : 'Service des incidents',
   );
 
   protected when(item: NotificationItem): string {

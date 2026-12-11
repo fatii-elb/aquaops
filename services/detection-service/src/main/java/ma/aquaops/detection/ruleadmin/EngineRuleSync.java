@@ -74,7 +74,7 @@ public class EngineRuleSync {
     }
 
     private void project(DetectionRule rule) {
-        if (rule.updatedBy == null || SEED_AUTHOR.equals(rule.updatedBy)) {
+        if (rule.updatedBy == null || (SEED_AUTHOR.equals(rule.updatedBy) && rule.zoneId == null)) {
             return;
         }
         Optional<EngineRuleMapper.Projection> projection = translate(rule);

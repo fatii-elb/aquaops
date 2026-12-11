@@ -23,7 +23,7 @@
               }
             </div>
             <p class="font-body-md text-body-md text-secondary">
-              @if (profile === 'admin') { Vérifiez les sources de données et accédez aux outils d’administration. }
+              @if (profile === 'admin') { Suivez le réseau et accédez aux outils d’administration. }
               @else if (profile === 'supervisor') { Priorisez les incidents et coordonnez les interventions. }
               @else { Surveillez les mesures et qualifiez les anomalies du réseau. }
             </p>
@@ -60,7 +60,7 @@
                 <span class="material-symbols-outlined text-[18px] {{ allSourcesUp() ? 'text-tertiary' : 'text-amber-600' }}" style="font-variation-settings: 'FILL' 1;">
                   {{ allSourcesUp() ? 'verified' : 'report' }}
                 </span>
-                <span class="font-label-sm text-label-sm font-semibold text-on-surface">{{ sourcesUp() }}/{{ sourceList().length }} sources</span>
+                <span class="font-label-sm text-label-sm font-semibold text-on-surface">{{ !overview() || error() ? 'Données indisponibles' : allSourcesUp() ? 'Données disponibles' : 'Données partielles' }}</span>
               </div>
               <div class="h-6 w-px bg-outline-variant/60"></div>
               <div class="flex items-center gap-1.5 text-secondary">
@@ -142,7 +142,7 @@
     @if (downSources().length > 0) {
       <div role="status" data-testid="partial" class="flex items-center gap-space-sm rounded-xl bg-amber-100 px-space-md py-space-sm font-label-md text-label-md text-amber-800">
         <span class="material-symbols-outlined text-[18px]">report</span>
-        Données partielles : service {{ downSources().join(', ') }} indisponible. Les valeurs concernées sont affichées « — ».
+        Certaines données ne sont pas disponibles. Les valeurs concernées sont affichées « — ». Contactez le support si le problème persiste.
       </div>
     }
 
@@ -155,11 +155,11 @@
         <h2 class="mb-space-md font-headline-md text-headline-md font-bold text-on-surface">{{ dashboardTitle }}</h2>
         <div class="grid grid-cols-1 gap-space-md sm:grid-cols-2 xl:grid-cols-3">
           @if (profile === 'admin') {
-            <a routerLink="/observability" class="rounded-xl bg-surface-container-low p-space-md hover:shadow-md">
-              <span class="block font-label-sm text-label-sm text-secondary">Sources de données accessibles</span>
-              <strong class="font-headline-lg text-headline-lg text-primary">{{ sourceList().length ? sourcesUp() + '/' + sourceList().length : '—' }}</strong>
-              <span class="block font-body-sm text-body-sm text-secondary">Contrôles du service Dashboard</span>
-            </a>
+            <div class="rounded-xl bg-surface-container-low p-space-md">
+              <span class="block font-label-sm text-label-sm text-secondary">Disponibilité des données</span>
+              <strong class="font-headline-lg text-headline-lg text-primary">{{ allSourcesUp() && !error() ? 'Disponibles' : 'Partielles ou indisponibles' }}</strong>
+              <span class="block font-body-sm text-body-sm text-secondary">Contactez le support en cas de problème persistant.</span>
+            </div>
             <a routerLink="/administration" class="rounded-xl bg-surface-container-low p-space-md hover:shadow-md"><span class="material-symbols-outlined text-primary">manage_accounts</span><strong class="block text-on-surface">Utilisateurs et configuration</strong><span class="font-body-sm text-body-sm text-secondary">Gestion des comptes dans AquaOps</span></a>
             <a routerLink="/audit" class="rounded-xl bg-surface-container-low p-space-md hover:shadow-md"><span class="material-symbols-outlined text-primary">history</span><strong class="block text-on-surface">Journal d’audit</strong><span class="font-body-sm text-body-sm text-secondary">Consulter les actions tracées</span></a>
           } @else if (profile === 'supervisor') {
@@ -447,43 +447,7 @@
             </a>
           </section>
 
-          <details [open]="profile === 'admin'" class="rounded-xl bg-surface-container-lowest p-space-md shadow-sm">
-            <summary class="cursor-pointer font-label-md text-label-md font-semibold">État technique des sources</summary>
-          <!-- Santé des services (état réel des sources lues par dashboard-service) -->
-          <section class="flex flex-1 flex-col rounded-xl bg-surface-container-lowest p-space-lg shadow-sm" aria-labelledby="sources-title" data-testid="sources">
-            <div class="mb-space-xs flex items-center justify-between pb-space-sm">
-              <div class="flex items-center gap-2">
-                <h3 id="sources-title" class="font-headline-md text-headline-md font-bold text-on-surface">Santé des services</h3>
-                <span class="h-2 w-2 rounded-full {{ allSourcesUp() ? 'bg-tertiary' : 'bg-amber-500' }}"></span>
-              </div>
-              <span class="font-mono-telemetry text-label-sm text-secondary">{{ sourcesUp() }}/{{ sourceList().length }} en ligne</span>
-            </div>
-            <ul class="flex flex-col gap-2">
-              @for (s of sourceList(); track s.key) {
-                <li class="flex items-center justify-between gap-2 rounded-lg bg-surface-container-low/50 p-space-sm" [attr.data-source]="s.key">
-                  <div class="flex items-center gap-2.5">
-                    <span class="flex h-8 w-8 items-center justify-center rounded-lg {{ s.up ? 'bg-primary-fixed text-primary' : 'bg-error-container text-error' }}">
-                      <span class="material-symbols-outlined text-[18px]">{{ s.icon }}</span>
-                    </span>
-                    <span class="flex flex-col">
-                      <span class="font-label-md text-label-md font-bold leading-tight text-on-surface">{{ s.label }}</span>
-                      <span class="font-label-sm text-label-sm text-secondary">{{ s.up ? s.detail : (s.message || 'indisponible') }}</span>
-                    </span>
-                  </div>
-                  @if (s.up) {
-                    <span class="inline-flex shrink-0 items-center gap-1 rounded-full bg-tertiary-fixed/30 px-2 py-0.5 font-label-sm text-label-sm font-semibold text-tertiary">
-                      <span class="h-1.5 w-1.5 rounded-full bg-tertiary"></span> En ligne
-                    </span>
-                  } @else {
-                    <span class="inline-flex shrink-0 items-center gap-1 rounded-full bg-error-container px-2 py-0.5 font-label-sm text-label-sm font-semibold text-on-error-container">
-                      <span class="h-1.5 w-1.5 rounded-full bg-error"></span> Indisponible
-                    </span>
-                  }
-                </li>
-              }
-            </ul>
-          </section>
-          </details>
+
         </div>
       </div>
 

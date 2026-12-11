@@ -158,15 +158,8 @@
                 <td class="whitespace-nowrap px-space-lg py-space-sm font-mono-telemetry text-mono-telemetry text-on-surface-variant">{{ formatDateTime(item.createdAt) }}</td>
                 <td class="px-space-lg py-space-sm">
                   <div class="flex flex-col gap-space-xs">
-                    @if (canManage() && item.status !== 'DONE') {
-                      <div class="flex flex-wrap items-center gap-space-xs">
-                        <input #team type="text" placeholder="Équipe" aria-label="Équipe" [value]="item.team ?? ''"
-                          class="w-28 rounded-lg bg-surface-container-low px-space-sm py-space-xs font-body-sm text-body-sm focus:outline-none focus:ring-1 focus:ring-primary" />
-                        <input #tech type="text" placeholder="Identifiant Keycloak" aria-label="Identifiant Keycloak du technicien" [value]="item.assignedTo ?? ''"
-                          class="w-28 rounded-lg bg-surface-container-low px-space-sm py-space-xs font-body-sm text-body-sm focus:outline-none focus:ring-1 focus:ring-primary" />
-                        <button type="button" data-testid="assign" [disabled]="busy()" (click)="assign(item, team.value, tech.value)"
-                          class="rounded-lg bg-surface-container-high px-space-sm py-space-xs font-label-md text-label-md font-semibold text-on-surface transition-colors hover:bg-surface-container-highest disabled:opacity-50">Affecter</button>
-                      </div>
+                    @if (canManage() && !item.assignedTo && item.status !== 'DONE') {
+                      <a [routerLink]="['/incidents', item.incidentId]" class="text-primary underline">Affecter depuis l’incident</a>
                     }
                     @if (canAdvance(item)) {
                       <div>

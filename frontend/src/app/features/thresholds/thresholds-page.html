@@ -21,6 +21,10 @@
       </button>
     </section>
 
+    <p class="rounded-lg bg-surface-container-low p-space-md text-on-surface-variant" role="note">
+      Les seuils usuels proviennent des règles effectives. Leur modification crée ou met à jour les surcharges versionnées de la zone.
+      Une configuration avancée doit être modifiée dans l’onglet Règles de détection. Un seuil affiché ne signifie pas que la règle est activée.
+    </p>
     <!-- Valeurs par défaut -->
     @if (response(); as data) {
       <section class="rounded-xl bg-surface-container-lowest p-space-xl shadow-sm" aria-label="Valeurs par défaut" data-testid="defaults">
@@ -30,7 +34,7 @@
           @for (f of fields; track f.key) {
             <div class="flex flex-col gap-space-2xs rounded-lg bg-surface-container-low p-space-md">
               <dt class="font-label-sm text-label-sm text-secondary">{{ f.label }}</dt>
-              <dd class="font-mono-telemetry text-mono-telemetry text-on-surface">{{ format(f, data.defaults[f.key]) }}</dd>
+              <dd class="font-mono-telemetry text-mono-telemetry text-on-surface">{{ data.defaultsEditable === false ? '—' : format(f, data.defaults[f.key]) }}</dd>
             </div>
           }
         </dl>
@@ -68,10 +72,10 @@
                   <tr [attr.data-zone]="row.zoneId" class="border-t border-outline-variant/30 transition-colors hover:bg-surface-container-low">
                     <td class="whitespace-nowrap px-space-xl py-space-md font-label-md text-label-md font-semibold text-on-surface">{{ row.name }}</td>
                     @for (f of fields; track f.key) {
-                      <td class="whitespace-nowrap px-space-lg py-space-md text-right font-mono-telemetry text-mono-telemetry text-on-surface-variant" [attr.data-col]="f.key">{{ format(f, row.thresholds[f.key]) }}</td>
+                      <td class="whitespace-nowrap px-space-lg py-space-md text-right font-mono-telemetry text-mono-telemetry text-on-surface-variant" [attr.data-col]="f.key">{{ row.editable === false ? '—' : format(f, row.thresholds[f.key]) }}</td>
                     }
                     <td class="whitespace-nowrap px-space-lg py-space-md">
-                      @if (row.custom) {
+                      @if (row.editable === false) { <span class="text-secondary">Configuration avancée</span> } @else if (row.custom) {
                         <span class="rounded-full bg-primary-fixed px-space-sm py-space-2xs font-label-sm text-label-sm font-semibold text-on-primary-fixed-variant"
                           [attr.title]="'Modifié le ' + date(row.updatedAt) + (row.updatedBy ? ' par ' + row.updatedBy : '')" data-testid="status-custom">Personnalisé</span>
                       } @else {
@@ -79,7 +83,7 @@
                       }
                     </td>
                     <td class="whitespace-nowrap px-space-xl py-space-md text-right">
-                      @if (canWrite) {
+                      @if (canWrite && row.editable !== false) {
                         <button type="button" data-action="edit" [attr.aria-label]="'Modifier les seuils de ' + row.name" (click)="edit(row)"
                           class="rounded-lg p-space-xs text-on-surface-variant transition-colors hover:bg-surface-container-high hover:text-primary">
                           <span class="material-symbols-outlined text-[20px]">edit</span>

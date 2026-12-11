@@ -64,6 +64,72 @@ public class UserManagementController {
         return new UserPage(result, raw.size() > 25);
     }
 
+    public record Technician(String username, String firstName, String lastName) {}
+
+    @GetMapping("/technicians")
+    public List<Technician> technicians(JwtAuthenticationToken actor) {
+        String token = authorized(actor, Set.of("administrateur", "superviseur"));
+        List<Technician> result = new ArrayList<>();
+        // Pagination exhaustive, sans divulguer email, identifiant interne ou rôles des autres comptes.
+        for (int first = 0; first < 10000; first += 100) {
+            JsonNode page = get(token, "/users?first=" + first + "&max=100&briefRepresentation=false");
+            for (JsonNode user : page) {
+                if (activeTechnician(token, user)) result.add(new Technician(user.path("username").asString(""),
+                    user.path("firstName").asString(""), user.path("lastName").asString("")));
+            }
+            if (page.size() < 100) {
+                result.sort(Comparator.comparing(Technician::username));
+                return result;
+            }
+        }
+        throw error(HttpStatus.SERVICE_UNAVAILABLE, "Annuaire trop volumineux : contacter le support");
+    }
+
+    public record Contact(String id, String username, String firstName, String lastName, List<String> roles) {}
+
+    /** Annuaire de communication minimal : aucun email, secret, ni action d'administration. */
+    @GetMapping("/contacts")
+    public List<Contact> contacts(JwtAuthenticationToken actor) {
+        String token = authorized(actor, ROLES);
+        List<Contact> result = new ArrayList<>();
+        String senderId = actor.getToken().getSubject();
+        // Limite explicite et echec ferme : ne jamais retourner un annuaire tronque.
+        for (int first = 0; first < 1000; first += 100) {
+            JsonNode page = get(token, "/users?first=" + first + "&max=100&briefRepresentation=false");
+            for (JsonNode user : page) {
+                if (!user.path("enabled").asBoolean(false) || serviceAccount(user)) continue;
+                String id = user.path("id").asString(""); validateId(id);
+                if (id.equals(senderId) || id.length() > 100) continue;
+                String username = user.path("username").asString("");
+                if (username.isBlank() || username.length() > 100) continue;
+                List<String> allowed = roles(token, id, true).stream().filter(ROLES::contains).toList();
+                if (!allowed.isEmpty()) result.add(new Contact(id, username, user.path("firstName").asString(""),
+                    user.path("lastName").asString(""), allowed));
+            }
+            if (page.size() < 100) {
+                result.sort(Comparator.comparing(Contact::username));
+                return result;
+            }
+        }
+        throw error(HttpStatus.SERVICE_UNAVAILABLE, "Annuaire trop volumineux : contacter le support");
+    }
+
+    public void requireTechnician(JwtAuthenticationToken actor, String username) {
+        String token = authorized(actor, Set.of("administrateur", "superviseur"));
+        if (username == null || username.isBlank() || username.length() > 128)
+            throw error(HttpStatus.BAD_REQUEST, "Technicien invalide");
+        for (JsonNode user : get(token, "/users?username=" + encode(username) + "&exact=true&max=2")) {
+            if (username.equals(user.path("username").asString("")) && activeTechnician(token, user)) return;
+        }
+        throw error(HttpStatus.CONFLICT, "Technicien absent, désactivé ou rôle révoqué");
+    }
+
+    private boolean activeTechnician(String token, JsonNode user) {
+        if (!user.path("enabled").asBoolean(false) || serviceAccount(user)) return false;
+        String id = user.path("id").asString(""); validateId(id);
+        return roles(token, id, true).contains("technicien");
+    }
+
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public synchronized UserView create(@Valid @RequestBody CreateUser request, JwtAuthenticationToken actor) {
@@ -144,8 +210,12 @@ public class UserManagementController {
     }
 
     private String authorized(JwtAuthenticationToken actor) {
-        if (actor == null || actor.getAuthorities().stream().noneMatch(a -> a.getAuthority().equals("ROLE_administrateur")))
-            throw error(HttpStatus.FORBIDDEN,"Accès administrateur requis");
+        return authorized(actor, Set.of("administrateur"));
+    }
+
+    private String authorized(JwtAuthenticationToken actor, Set<String> allowed) {
+        if (actor == null || actor.getAuthorities().stream().noneMatch(a -> allowed.stream().anyMatch(r -> a.getAuthority().equals("ROLE_" + r))))
+            throw error(HttpStatus.FORBIDDEN,"Rôle insuffisant");
         if (secret.isBlank()) throw error(HttpStatus.SERVICE_UNAVAILABLE,"Compte de service non configuré");
         String form = "grant_type=client_credentials&client_id="+encode(client)+"&client_secret="+encode(secret);
         HttpResponse<String> r = send(HttpRequest.newBuilder(URI.create(base+"/realms/aquaops/protocol/openid-connect/token"))
@@ -157,8 +227,8 @@ public class UserManagementController {
         String id = actor.getToken().getSubject(); validateId(id);
         // Recheck live identity to reject stale administrative role claims.
         JsonNode user = get(token,"/users/"+id);
-        if (!user.path("enabled").asBoolean(false) || serviceAccount(user) || !roles(token,id,true).contains("administrateur"))
-            throw error(HttpStatus.FORBIDDEN,"Compte administrateur inactif ou rôle révoqué");
+        if (!user.path("enabled").asBoolean(false) || serviceAccount(user) || roles(token,id,true).stream().noneMatch(allowed::contains))
+            throw error(HttpStatus.FORBIDDEN,"Compte inactif ou rôle révoqué");
         return token;
     }
 

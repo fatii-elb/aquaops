@@ -13,16 +13,10 @@ import { PAGE_ROLES, PageKey, Role, canAccessPage, homePath, roleLabel } from '.
 
 /** Menu attendu par rôle, dans l'ordre d'affichage. Toute page absente doit être masquée (pas grisée). */
 const EXPECTED_MENU: Record<Role, string[]> = {
-  administrateur: [
-    '/dashboard', '/assets', '/thresholds', '/rules', '/telemetry', '/alerts', '/notifications',
-    '/incidents', '/interventions', '/reports', '/observability', '/administration', '/audit',
-  ],
-  superviseur: [
-    '/dashboard', '/rules', '/telemetry', '/alerts', '/notifications', '/incidents',
-    '/interventions', '/reports', '/observability', '/audit',
-  ],
-  operateur: ['/dashboard', '/rules', '/telemetry', '/alerts', '/notifications', '/incidents'],
-  technicien: ['/interventions', '/notifications'],
+  administrateur: ['/dashboard', '/assets', '/rules', '/telemetry', '/incidents', '/interventions', '/reports', '/administration', '/audit'],
+  superviseur: ['/dashboard', '/rules', '/telemetry', '/incidents', '/interventions', '/reports', '/audit'],
+  operateur: ['/dashboard', '/rules', '/telemetry', '/incidents'],
+  technicien: ['/interventions'],
 };
 
 const ROLES = Object.keys(EXPECTED_MENU) as Role[];

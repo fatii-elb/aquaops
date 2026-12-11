@@ -5,6 +5,7 @@ import ma.aquaops.detection.kafka.AnomalyPublisher;
 import ma.aquaops.detection.model.Anomaly;
 import ma.aquaops.detection.model.SensorReading;
 import ma.aquaops.detection.threshold.ThresholdProvider;
+import ma.aquaops.detection.ruleadmin.SilenceRuleCache;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -44,6 +45,10 @@ public class SilenceDetector {
 
     // Facultatif : seuil de silence propre a chaque zone (FR-13)
     private ThresholdProvider thresholds;
+    private SilenceRuleCache rules;
+
+    @Autowired(required = false)
+    public synchronized void setRules(SilenceRuleCache rules) { this.rules = rules; }
 
     public SilenceDetector(
             Clock clock,
@@ -113,8 +118,10 @@ public class SilenceDetector {
 
         for (Map.Entry<Integer, SensorState> entry : sensors.entrySet()) {
             SensorState state = entry.getValue();
-            boolean expired = Duration.between(state.receivedAt(), now)
-                    .compareTo(thresholdFor(state.zoneId())) >= 0;
+            var policy = rules == null ? null : rules.forZone(state.zoneId());
+            if (policy != null && !policy.enabled()) continue;
+            Duration effective = policy == null ? thresholdFor(state.zoneId()) : Duration.ofSeconds(policy.seconds());
+            boolean expired = Duration.between(state.receivedAt(), now).compareTo(effective) >= 0;
 
             if (!state.silent() && expired) {
                 entry.setValue(new SensorState(
@@ -128,7 +135,7 @@ public class SilenceDetector {
                         state.zoneId(),
                         entry.getKey(),
                         state.measuredAt(),
-                        now));
+                        now, policy == null ? null : policy.id(), policy == null ? null : policy.version(), policy == null ? null : policy.severity(), Map.of()));
             }
         }
         return anomalies;

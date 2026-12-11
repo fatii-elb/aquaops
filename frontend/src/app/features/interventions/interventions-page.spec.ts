@@ -109,20 +109,14 @@ describe('InterventionsPage', () => {
     expect(fixture.nativeElement.querySelector('[data-testid="state-error"]')?.textContent).toContain('date de début');
   });
 
-  it('superviseur : voit Affecter ; l\'affectation envoie PUT puis recharge', () => {
+  it('superviseur : affectation centralisée depuis l’incident', () => {
     const fixture = create(['superviseur']);
     searches()[0].flush(page([row()]));
     fixture.detectChanges();
     const el: HTMLElement = fixture.nativeElement;
-    const inputs = el.querySelectorAll<HTMLInputElement>('tbody input');
-    inputs[0].value = 'Equipe Nord';
-    inputs[1].value = 'tech1';
-    (el.querySelector('[data-testid="assign"]') as HTMLButtonElement).click();
-    const put = http.expectOne('/api/assets/interventions/3/assign');
-    expect(put.request.method).toBe('PUT');
-    expect(put.request.body).toEqual({ team: 'Equipe Nord', assignedTo: 'tech1' });
-    put.flush(row({ team: 'Equipe Nord' }));
-    expect(searches().length).toBe(1);
+    expect(el.querySelector('[data-testid="assign"]')).toBeNull();
+    expect(el.querySelector('a[href="/incidents/7"]')).not.toBeNull();
+    expect(el.querySelector('[data-testid="advance"]')).toBeNull();
   });
 
   it('technicien : pas d\'Affecter, Démarrer seulement sur ses interventions', () => {

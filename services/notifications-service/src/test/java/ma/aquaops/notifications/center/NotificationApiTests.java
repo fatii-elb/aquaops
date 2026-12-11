@@ -37,6 +37,7 @@ class NotificationApiTests {
 
     @Autowired WebApplicationContext wac;
     @Autowired NotificationRepository repository;
+    @Autowired NotificationCenterService center;
     @MockitoBean JavaMailSender mailSender;
     MockMvc mvc;
     long critique42;
@@ -198,6 +199,38 @@ class NotificationApiTests {
         mvc.perform(get(URL).with(TECH2)).andExpect(jsonPath("$.totalElements").value(0));
         mvc.perform(get(URL + "/" + critique42).with(TECH2)).andExpect(status().isNotFound());
         mvc.perform(put(URL + "/" + critique42 + "/read").with(TECH2)).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void messagePriveVisibleSeulementParLeDestinataire() throws Exception {
+        Viewer sender = new Viewer("sub-op", "op1", java.util.Set.of("operateur"));
+        var target = new CommunicationController.Contact("sub-tech1", "tech1", "", "", List.of("technicien"));
+        var request = new CommunicationController.Message("sub-tech1", null, "Info privée", "Message confidentiel", "HIGH", 42);
+        org.junit.jupiter.api.Assertions.assertEquals(1, center.sendManual(sender, List.of(target), request, 3));
+        long id = repository.findAll().stream().filter(n -> "MANUAL_MESSAGE".equals(n.type)).findFirst().orElseThrow().id;
+        var admin = user("sub-admin", "admin", "administrateur");
+        var sameName = user("other-sub", "tech1", "technicien");
+        for (var unauthorized : List.of(OPERATEUR, SUPERVISEUR, TECH2, admin, sameName)) {
+            mvc.perform(get(URL).param("type", "MANUAL_MESSAGE").with(unauthorized)).andExpect(jsonPath("$.totalElements").value(0));
+            mvc.perform(get(URL + "/" + id).with(unauthorized)).andExpect(status().isNotFound());
+            mvc.perform(put(URL + "/" + id + "/read").with(unauthorized)).andExpect(status().isNotFound());
+        }
+        mvc.perform(get(URL).param("type", "MANUAL_MESSAGE").with(TECH1)).andExpect(jsonPath("$.totalElements").value(1));
+        mvc.perform(get(URL + "/" + id).with(TECH1)).andExpect(status().isOk()).andExpect(jsonPath("$.actor").value("op1"));
+        mvc.perform(put(URL + "/" + id + "/read").with(TECH1)).andExpect(status().isOk()).andExpect(jsonPath("$.read").value(true));
+        mvc.perform(get(URL + "/messages/sent").with(OPERATEUR)).andExpect(status().isOk()).andExpect(jsonPath("$.content[0].recipient").value("tech1"));
+        mvc.perform(get(URL + "/messages/sent").with(admin)).andExpect(status().isOk()).andExpect(jsonPath("$.content.length()").value(0));
+        var row = repository.findById(id).orElseThrow();
+        org.junit.jupiter.api.Assertions.assertFalse(new Viewer("sub-admin", "admin", java.util.Set.of("administrateur")).canSee(row));
+        org.junit.jupiter.api.Assertions.assertTrue(new Viewer("sub-tech1", "tech1", java.util.Set.of("technicien")).canSee(row));
+    }
+
+    @Test
+    void envoiSansJetonOuHorsRoleRefuse() throws Exception {
+        mvc.perform(post(URL + "/messages")).andExpect(status().isUnauthorized());
+        mvc.perform(post(URL + "/messages").with(user("x", "x", "visiteur"))).andExpect(status().isForbidden());
+        mvc.perform(post(URL + "/messages").with(OPERATEUR).contentType("application/json")
+            .content("{\"title\":\"\"}")).andExpect(status().isBadRequest());
     }
 
     /* ---------------- etat de lecture ---------------- */

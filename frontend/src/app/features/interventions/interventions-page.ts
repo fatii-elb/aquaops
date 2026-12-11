@@ -81,7 +81,7 @@ export class InterventionsPage implements OnInit {
   }
 
   protected canAdvance(item: Intervention): boolean {
-    if (nextStatus(item.status) === null) return false;
+    if (!item.assignedTo || nextStatus(item.status) === null) return false;
     return this.canManage() || (!!item.assignedTo && item.assignedTo === this.auth.username);
   }
 
@@ -161,14 +161,6 @@ export class InterventionsPage implements OnInit {
     this.load(this.page());
   }
 
-  protected assign(item: Intervention, team: string, assignedTo: string): void {
-    if (!this.canManage() || item.status === 'DONE') return;
-    if (!team.trim()) {
-      this.actionError.set("Indique l'équipe à affecter.");
-      return;
-    }
-    this.run(this.api.assign(item.id, { team: team.trim(), assignedTo: assignedTo.trim() || null }), 'Affectation impossible.');
-  }
 
   /** Le serveur reste juge : un autre utilisateur reçoit 403, affiché ici. */
   protected advance(item: Intervention): void {
