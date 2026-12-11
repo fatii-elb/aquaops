@@ -12,6 +12,8 @@ export interface Zone {
   id: number;
   name: string;
   description: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
 }
 
 export interface Pipe {

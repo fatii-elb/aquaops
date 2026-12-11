@@ -40,10 +40,32 @@ public class ZoneController {
     @PutMapping("/{id}")
     @Transactional
     public Zone update(@PathVariable Long id, @Valid @RequestBody Zone z) {
-        one(id);
+        Zone previous = one(id);
+        // Un PUT historique du formulaire Actifs ne doit pas effacer la géolocalisation.
+        z.latitude = previous.latitude;
+        z.longitude = previous.longitude;
         z.id = id;
         Zone saved = repo.save(z);
         audit.record("UPDATE", "ZONE", id, "nom : " + saved.name);
+        return saved;
+    }
+
+    public record Location(Double latitude, Double longitude) {}
+
+    @PutMapping("/{id}/location")
+    @Transactional
+    public Zone location(@PathVariable Long id, @RequestBody Location request,
+            org.springframework.security.core.Authentication actor) {
+        if (actor == null || actor.getAuthorities().stream().noneMatch(r -> r.getAuthority().equals("ROLE_administrateur")))
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Administrateur requis");
+        if (request == null || (request.latitude() == null) != (request.longitude() == null)
+            || (request.latitude() != null && (!Double.isFinite(request.latitude()) || !Double.isFinite(request.longitude())
+                || Math.abs(request.latitude()) > 85.05112878 || Math.abs(request.longitude()) > 180)))
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Coordonnées invalides");
+        Zone z = one(id);
+        z.latitude = request.latitude(); z.longitude = request.longitude();
+        Zone saved = repo.save(z);
+        audit.record("ZONE_LOCATION_UPDATE", "ZONE", id, "Géolocalisation " + (z.latitude == null ? "retirée" : "modifiée"));
         return saved;
     }
 

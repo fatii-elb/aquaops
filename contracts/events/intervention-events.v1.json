@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "AquaOps intervention assignment event v1",
+  "type": "object",
+  "required": [
+    "eventVersion",
+    "eventType",
+    "eventId",
+    "interventionId",
+    "incidentId",
+    "assignedTo",
+    "actor",
+    "occurredAt"
+  ],
+  "properties": {
+    "eventVersion": {
+      "const": "1"
+    },
+    "eventType": {
+      "const": "INTERVENTION_ASSIGNED"
+    },
+    "eventId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "interventionId": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "incidentId": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "assignedTo": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100
+    },
+    "actor": {
+      "type": "string"
+    },
+    "occurredAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "recipientId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    }
+  },
+  "additionalProperties": false
+}

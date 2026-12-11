@@ -29,6 +29,7 @@ import { ServiceStatusDataSource } from './features/observability/service-status
 export const routes: Routes = [
   { path: 'login', component: Login },
   { path: 'dashboard', component: Dashboard, canActivate: [pageGuard('dashboard')] },
+  { path: 'map', loadComponent: () => import('./features/network-map/network-map').then(m => m.NetworkMap), canActivate: [pageGuard('map')] },
   { path: 'incidents', component: IncidentCenter, canActivate: [pageGuard('incidents')] },
   { path: 'assets', component: AssetsPage, canActivate: [pageGuard('assets')] },
   { path: 'alerts', component: AnomaliesPage, canActivate: [pageGuard('alerts')] },

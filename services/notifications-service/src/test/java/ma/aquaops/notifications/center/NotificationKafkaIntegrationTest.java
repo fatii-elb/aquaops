@@ -23,8 +23,8 @@ import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 /** De bout en bout dans le service : Kafka -> notification persistee, dedupliquee ; e-mail FR-22 une seule fois. */
-@SpringBootTest(properties = "spring.kafka.consumer.auto-offset-reset=earliest")
-@EmbeddedKafka(partitions = 1, topics = {"incident-events", "anomaly-detected"}, bootstrapServersProperty = "spring.kafka.bootstrap-servers")
+@SpringBootTest(properties = {"spring.kafka.consumer.auto-offset-reset=earliest", "aquaops.notifications.missions.enabled=true"})
+@EmbeddedKafka(partitions = 1, topics = {"incident-events", "anomaly-detected", "intervention-events"}, bootstrapServersProperty = "spring.kafka.bootstrap-servers")
 @DirtiesContext
 class NotificationKafkaIntegrationTest {
 

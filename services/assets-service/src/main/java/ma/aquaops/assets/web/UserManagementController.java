@@ -114,12 +114,12 @@ public class UserManagementController {
         throw error(HttpStatus.SERVICE_UNAVAILABLE, "Annuaire trop volumineux : contacter le support");
     }
 
-    public void requireTechnician(JwtAuthenticationToken actor, String username) {
+    public String requireTechnician(JwtAuthenticationToken actor, String username) {
         String token = authorized(actor, Set.of("administrateur", "superviseur"));
         if (username == null || username.isBlank() || username.length() > 128)
             throw error(HttpStatus.BAD_REQUEST, "Technicien invalide");
         for (JsonNode user : get(token, "/users?username=" + encode(username) + "&exact=true&max=2")) {
-            if (username.equals(user.path("username").asString("")) && activeTechnician(token, user)) return;
+            if (username.equals(user.path("username").asString("")) && activeTechnician(token, user)) return user.path("id").asString("");
         }
         throw error(HttpStatus.CONFLICT, "Technicien absent, désactivé ou rôle révoqué");
     }

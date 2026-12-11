@@ -114,6 +114,24 @@ public final class NotificationFactory {
         return Optional.of(n);
     }
 
+    /** Mission enregistrée dans Assets, émise par son outbox après commit. */
+    public static Optional<NotificationEntity> fromMissionEvent(JsonNode node, String rawJson, Instant now) {
+        if (!"1".equals(text(node,"eventVersion")) || !"INTERVENTION_ASSIGNED".equals(text(node,"eventType"))) return Optional.empty();
+        Integer incidentId=integer(node,"incidentId"), interventionId=integer(node,"interventionId");
+        String eventId=text(node,"eventId"), technician=text(node,"assignedTo");
+        if (incidentId==null || incidentId<=0 || interventionId==null || interventionId<=0 || technician==null || technician.length()>100
+                || eventId==null || !eventId.matches("[0-9a-fA-F-]{36}")) return Optional.empty();
+        NotificationEntity n=base("INTERVENTION_ASSIGNED","INCIDENT","MEDIUM",
+                "Nouvelle mission INT-"+interventionId,
+                "L'intervention INT-"+interventionId+" (incident #"+incidentId+") est affectée à "+technician+".","intervention-events",rawJson,now);
+        String recipientId=text(node,"recipientId");
+        if (recipientId!=null && recipientId.length()>128) return Optional.empty();
+        n.recipientId=recipientId;
+        n.incidentId=incidentId;n.assignedTo=technician;n.actor=truncate(java.util.Objects.toString(text(node,"actor"),"system"),100);
+        n.occurredAt=instant(node,"occurredAt",now);n.dedupKey="mission:"+eventId;
+        return Optional.of(n);
+    }
+
     /** Evenement du topic anomaly-detected (contrat v1). */
     public static Optional<NotificationEntity> fromAnomalyEvent(JsonNode node, String rawJson, Instant now) {
         if (!"1".equals(text(node, "eventVersion"))) {

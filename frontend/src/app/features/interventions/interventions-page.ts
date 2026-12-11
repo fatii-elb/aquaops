@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { AppShell } from '../../core/layout/app-shell';
 import { AuthService } from '../../core/auth.service';
+import { NotificationStream } from '../../core/notification-stream';
 import { Pagination } from '../../shared/pagination/pagination';
 import { StateBlock } from '../../shared/state-block/state-block';
 import { describeHttpError } from '../../shared/http-errors';
@@ -40,6 +41,7 @@ export class InterventionsPage implements OnInit {
   private contextRequestId = 0;
   private auth = inject(AuthService);
   private route = inject(ActivatedRoute);
+  private stream = inject(NotificationStream);
 
   // Champs du formulaire de filtres.
   q = '';
@@ -90,9 +92,18 @@ export class InterventionsPage implements OnInit {
   }
 
   ngOnInit(): void {
-    const linked = this.route.snapshot.queryParamMap.get('intervention');
-    if (linked && /^\d+$/.test(linked)) this.interventionId = linked;
-    this.load(0);
+    const applyRoute = (params: import('@angular/router').ParamMap) => {
+      const linked = params.get('intervention');
+      const linkedIncident = params.get('incident');
+      this.interventionId = linked && /^\d+$/.test(linked) ? linked : '';
+      this.incidentId = linkedIncident && /^\d+$/.test(linkedIncident) ? linkedIncident : '';
+      this.load(0);
+    };
+    if (this.route.queryParamMap) this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(applyRoute);
+    else applyRoute(this.route.snapshot.queryParamMap);
+    this.stream.received$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(n => {
+      if (this.isTechnicianOnly() && n.dto?.type === 'INTERVENTION_ASSIGNED') this.load(this.page());
+    });
   }
 
   protected openContext(item: Intervention): void {

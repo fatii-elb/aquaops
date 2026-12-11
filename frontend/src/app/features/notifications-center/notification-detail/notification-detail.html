@@ -67,6 +67,9 @@
 
     @if (item().incidentId !== null || item().anomalyId) {
       <div class="flex flex-wrap gap-space-sm">
+        @if (item().category === 'INTERVENTION_ASSIGNED' && item().incidentId !== null) {
+          <a routerLink="/interventions" [queryParams]="{incident:item().incidentId}" class="rounded-lg bg-primary px-space-md py-space-sm text-on-primary">Voir la mission</a>
+        }
         @if (item().incidentId !== null) {
           <a [routerLink]="['/incidents', item().incidentId]" data-testid="action-incident"
             class="flex items-center gap-space-xs rounded-lg bg-linear-to-r from-primary to-primary-container px-space-md py-space-sm font-label-md text-label-md text-on-primary shadow-sm transition-all hover:brightness-105">

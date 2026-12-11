@@ -19,6 +19,10 @@ public record Viewer(String userId, String username, Set<String> roles) {
         if ("MANUAL_MESSAGE".equals(n.type)) {
             return userId != null && userId.equals(n.recipientId);
         }
+        if ("INTERVENTION_ASSIGNED".equals(n.type)) {
+            return roles.contains("technicien") && (n.recipientId != null ? n.recipientId.equals(userId)
+                : username != null && username.equals(n.assignedTo));
+        }
         return seesEverything() || (username != null && username.equals(n.assignedTo));
     }
 }

@@ -10,6 +10,7 @@ export const ALL_ROLES: readonly Role[] = ['administrateur', 'superviseur', 'ope
 
 export type PageKey =
   | 'dashboard'
+  | 'map'
   | 'incidents'
   | 'alerts'
   | 'notifications'
@@ -26,6 +27,7 @@ export type PageKey =
 /** null : toute personne connectée (authGuard) ; sinon : l'un des rôles listés (roleGuard). */
 export const PAGE_ROLES: Readonly<Record<PageKey, readonly Role[] | null>> = {
   dashboard: ['administrateur', 'superviseur', 'operateur'],
+  map: ALL_ROLES,
   incidents: null,
   alerts: null,
   notifications: null,
@@ -75,6 +77,6 @@ export function homePath(hasAnyRole: HasAnyRole): string {
 export function showInMenu(page: PageKey, hasAnyRole: HasAnyRole): boolean {
   if (!canAccessPage(page, hasAnyRole)) return false;
   if (['alerts', 'thresholds', 'notifications', 'observability'].includes(page)) return false;
-  if (homePath(hasAnyRole) === '/interventions') return page === 'interventions';
+  if (homePath(hasAnyRole) === '/interventions') return page === 'interventions' || page === 'map';
   return true;
 }

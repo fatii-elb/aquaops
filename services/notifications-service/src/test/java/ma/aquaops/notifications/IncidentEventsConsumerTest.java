@@ -17,8 +17,8 @@ import java.time.Duration;
 
 import static org.awaitility.Awaitility.await;
 
-@SpringBootTest(properties = "spring.kafka.consumer.auto-offset-reset=earliest")
-@EmbeddedKafka(partitions = 1, topics = {"incident-events", "anomaly-detected"}, bootstrapServersProperty = "spring.kafka.bootstrap-servers")
+@SpringBootTest(properties = {"spring.kafka.consumer.auto-offset-reset=earliest", "aquaops.notifications.missions.enabled=true"})
+@EmbeddedKafka(partitions = 1, topics = {"incident-events", "anomaly-detected", "intervention-events"}, bootstrapServersProperty = "spring.kafka.bootstrap-servers")
 @DirtiesContext
 class IncidentEventsConsumerTest {
 

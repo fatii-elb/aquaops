@@ -39,6 +39,7 @@ export class AppShell {
   /** Même menu et même ordre que le tableau de bord. Les droits viennent de PAGE_ROLES (les mêmes que les guards). */
   private readonly allNav: NavItem[] = [
     { key: 'dashboard', page: 'dashboard', icon: 'grid_view', label: 'Tableau de bord', link: '/dashboard' },
+    { key: 'map', page: 'map', icon: 'map', label: 'Cartographie du réseau', link: '/map' },
     { key: 'assets', page: 'assets', icon: 'hub', label: 'Réseau & Actifs', link: '/assets' },
     { key: 'thresholds', page: 'thresholds', icon: 'tune', label: 'Seuils par zone', link: '/thresholds' },
     { key: 'rules', page: 'rules', icon: 'rule', label: 'Configuration de la détection', link: '/rules' },

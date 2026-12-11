@@ -18,9 +18,13 @@ final class NotificationSpecifications {
             var manual = cb.equal(root.get("type"), "MANUAL_MESSAGE");
             var personal = viewer.userId() == null ? cb.disjunction()
                 : cb.equal(root.get("recipientId"), viewer.userId());
-            var automatic = viewer.seesEverything() ? cb.conjunction()
-                : (viewer.username() == null ? cb.disjunction() : cb.equal(root.get("assignedTo"), viewer.username()));
-            return cb.or(cb.and(manual, personal), cb.and(cb.not(manual), automatic));
+            var mission = cb.equal(root.get("type"), "INTERVENTION_ASSIGNED");
+            var usernameMatch = viewer.username() == null ? cb.disjunction() : cb.equal(root.get("assignedTo"), viewer.username());
+            var missionRecipient = viewer.roles().contains("technicien")
+                ? cb.or(cb.and(cb.isNotNull(root.get("recipientId")), personal), cb.and(cb.isNull(root.get("recipientId")), usernameMatch))
+                : cb.disjunction();
+            var automatic = viewer.seesEverything() ? cb.conjunction() : usernameMatch;
+            return cb.or(cb.and(manual, personal), cb.and(mission, missionRecipient), cb.and(cb.not(manual), cb.not(mission), automatic));
         };
     }
 

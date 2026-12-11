@@ -38,6 +38,7 @@ public class SecurityConfig {
                 .requestMatchers("/api/assets/audit/**").denyAll()
                 .requestMatchers(HttpMethod.GET, "/api/assets/**").hasAnyRole(TOUS)
                 // Regle precise AVANT la regle generale PUT : la premiere qui correspond s'applique.
+                .requestMatchers(HttpMethod.PUT, "/api/assets/zones/*/location").hasRole("administrateur")
                 .requestMatchers(HttpMethod.PUT, "/api/assets/interventions/*/status").hasAnyRole(STATUT_INTERVENTION)
                 .requestMatchers(HttpMethod.POST, "/api/assets/**").hasAnyRole(ECRITURE)
                 .requestMatchers(HttpMethod.PUT, "/api/assets/**").hasAnyRole(ECRITURE)

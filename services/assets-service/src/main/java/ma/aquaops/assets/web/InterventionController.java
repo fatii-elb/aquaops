@@ -27,9 +27,10 @@ import org.springframework.web.server.ResponseStatusException;
 public class InterventionController {
     private final InterventionRepository repo;
     private final AuditService audit;
+    private final ma.aquaops.assets.kafka.MissionNoticeQueue notices;
 
-    public InterventionController(InterventionRepository repo, AuditService audit) {
-        this.repo = repo; this.audit = audit;
+    public InterventionController(InterventionRepository repo, AuditService audit, ma.aquaops.assets.kafka.MissionNoticeQueue notices) {
+        this.repo = repo; this.audit = audit; this.notices = notices;
     }
 
     /** Corps de la requete d'affectation : equipe obligatoire, technicien facultatif. */
@@ -175,11 +176,16 @@ public class InterventionController {
         Intervention i = repo.findById(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Intervention introuvable"));
         if (i.status == InterventionStatus.DONE)
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Intervention deja terminee");
+        String previousAssignee = i.assignedTo;
         i.team = r.team().trim();
         i.assignedTo = (r.assignedTo() == null || r.assignedTo().isBlank()) ? null : r.assignedTo().trim();
         Intervention saved = repo.save(i);
         audit.record("ASSIGN", "INTERVENTION", id,
             "equipe " + saved.team + (saved.assignedTo == null ? "" : ", technicien " + saved.assignedTo));
+        if (saved.assignedTo != null && !java.util.Objects.equals(previousAssignee, saved.assignedTo)) {
+            Authentication actor = org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
+            notices.enqueue(saved, username(actor), null);
+        }
         return saved;
     }
 

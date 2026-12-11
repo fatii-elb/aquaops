@@ -87,6 +87,18 @@ class NotificationApiTests {
     private static final RequestPostProcessor TECH1 = user("sub-tech1", "tech1", "technicien");
     private static final RequestPostProcessor TECH2 = user("sub-tech2", "tech2", "technicien");
 
+    @Test
+    void missionVisibleUniquementParLeTechnicienCible() throws Exception {
+        NotificationEntity n=save("INTERVENTION_ASSIGNED", "INCIDENT", "MEDIUM", "Nouvelle mission", "Mission test", null, 42, "tech1", 500);
+        n.recipientId="sub-tech1"; repository.saveAndFlush(n);
+        mvc.perform(get(URL).param("type","INTERVENTION_ASSIGNED").with(TECH1)).andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(1));
+        for (RequestPostProcessor other : List.of(TECH2, OPERATEUR, SUPERVISEUR, user("admin", "admin", "administrateur"))) {
+            mvc.perform(get(URL).param("type","INTERVENTION_ASSIGNED").with(other)).andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(0));
+            mvc.perform(get(URL+"/"+n.id).with(other)).andExpect(status().isNotFound());
+        }
+        mvc.perform(put(URL+"/"+n.id+"/read").with(TECH1)).andExpect(status().isOk()).andExpect(jsonPath("$.read").value(true));
+    }
+
     /* ---------------- droits ---------------- */
 
     @Test
