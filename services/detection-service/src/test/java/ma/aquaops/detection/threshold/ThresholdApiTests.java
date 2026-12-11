@@ -158,6 +158,16 @@ class ThresholdApiTests {
         assertEquals(2.0, cache.forZone(8199).tankMinLevel()); // une autre zone garde les valeurs par defaut
     }
 
+    @Test
+    void seuilsCreentSurchargesVersionnees() throws Exception {
+        mvc.perform(put(URL + "/8111").with(role("administrateur")).contentType(MediaType.APPLICATION_JSON).content(VALID))
+            .andExpect(status().isOk());
+        mvc.perform(get("/api/detection/zones/8111/rules/effective").with(role("administrateur")))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$[?(@.rule.code=='LEAK_PROBABLE')].inherited").value(false))
+            .andExpect(jsonPath("$[?(@.rule.code=='SENSOR_SILENCE')].rule.settings.silenceSeconds").value(12));
+    }
+
     /* ---------------- validation (400) ---------------- */
 
     @Test

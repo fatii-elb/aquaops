@@ -1,4 +1,4 @@
-import { Component, effect, inject, input, signal, untracked } from '@angular/core';
+import { Component, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { AuthService } from '../../core/auth.service';
 import { INTERVENTION_STATUS_ROLES } from '../../core/permissions';
 import { errorMessage } from '../incidents/incident-api';
@@ -18,6 +18,8 @@ export class InterventionList {
 
   readonly incidentId = input.required<number>();
   readonly incidentClosed = input(false);
+  readonly revision = input(0);
+  readonly missionsLoaded = output<Intervention[]>();
 
   protected readonly items = signal<Intervention[]>([]);
   protected readonly error = signal<string | null>(null);
@@ -26,6 +28,7 @@ export class InterventionList {
   constructor() {
     effect(() => {
       const id = this.incidentId();
+      this.revision();
       untracked(() => this.load(id));
     });
   }
@@ -37,28 +40,21 @@ export class InterventionList {
 
   /** Démarrer / Terminer : technicien, superviseur, administrateur (même règle que le serveur). Masqué sinon. */
   protected next(item: Intervention): InterventionStatus | null {
-    return this.auth.hasAnyRole([...INTERVENTION_STATUS_ROLES]) &&
+    return !this.incidentClosed() && !!item.assignedTo && this.auth.hasAnyRole([...INTERVENTION_STATUS_ROLES]) &&
       (this.canManage() || (!!item.assignedTo && item.assignedTo === this.auth.username))
       ? nextStatus(item.status) : null;
   }
 
   protected load(id: number): void {
     this.api.list(id).subscribe({
-      next: (list) => id === this.incidentId() && this.items.set(this.canManage() ? list : list.filter(item => !!item.assignedTo && item.assignedTo === this.auth.username)),
+      next: (list) => {
+        if (id !== this.incidentId()) return;
+        const visible = this.canManage() ? list : list.filter(item => !!item.assignedTo && item.assignedTo === this.auth.username);
+        this.items.set(visible);
+        this.missionsLoaded.emit(visible);
+      },
       error: (err) => this.error.set(errorMessage(err, 'Impossible de charger les interventions.')),
     });
-  }
-
-  protected create(): void {
-    this.run(this.api.create(this.incidentId()), 'Création impossible.');
-  }
-
-  protected assign(item: Intervention, team: string, assignedTo: string): void {
-    if (!team.trim()) {
-      this.error.set("Indique l'équipe à affecter.");
-      return;
-    }
-    this.run(this.api.assign(item.id, { team: team.trim(), assignedTo: assignedTo.trim() || null }), 'Affectation impossible.');
   }
 
   /** Le serveur reste juge : un 403 éventuel est affiché ici. */

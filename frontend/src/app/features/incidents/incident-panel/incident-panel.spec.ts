@@ -18,6 +18,7 @@ describe('IncidentPanel', () => {
     fixture.detectChanges();
     http.expectOne(`/api/incidents/${id}`).flush(data);
     http.expectOne(`/api/incidents/${id}/history`).flush(history);
+    http.match('/api/assets/users/technicians').forEach(req => req.flush([{username: 'test-technicien', firstName: 'Test', lastName: 'Technicien'}]));
     fixture.detectChanges();
     return fixture;
   }
@@ -91,27 +92,28 @@ describe('IncidentPanel', () => {
 
   it('Affecter sans nom : aucune requête, message affiché', () => {
     const fixture = create({ ...sampleIncident, status: 'CONFIRMED' });
+    expect(button(fixture.nativeElement, 'ASSIGNED')!.disabled).toBe(true);
     button(fixture.nativeElement, 'ASSIGNED')!.click();
     http.expectNone((r) => r.method === 'PUT');
-    fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('[role="alert"]')?.textContent).toContain('technicien');
   });
 
-  it('Affecter avec un nom envoie PUT {status: ASSIGNED, assignee}', () => {
+  it('une sélection affecte incident et mission par un seul appel', () => {
     const fixture = create({ ...sampleIncident, status: 'CONFIRMED' });
     const el: HTMLElement = fixture.nativeElement;
-    const input = el.querySelector<HTMLInputElement>('#assignee')!;
-    input.value = '  test-technicien ';
-    input.dispatchEvent(new Event('input'));
+    const select = el.querySelector<HTMLSelectElement>('#assignee')!;
+    select.value = 'test-technicien';
+    select.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
     button(el, 'ASSIGNED')!.click();
-    const put = http.expectOne((r) => r.method === 'PUT');
-    expect(put.request.body).toEqual({ status: 'ASSIGNED', assignee: 'test-technicien', actor: 'test-superviseur' });
-    put.flush({ ...sampleIncident, status: 'ASSIGNED', assignee: 'test-technicien' });
+    const put = http.expectOne('/api/assets/interventions/incident/7/mission');
+    expect(put.request.method).toBe('PUT');
+    expect(put.request.body).toEqual({ technician: 'test-technicien' });
+    http.expectNone(r => r.method === 'PUT' && r.url === '/api/incidents/7');
+    put.flush({ incident: { ...sampleIncident, status: 'ASSIGNED', assignee: 'test-technicien' }, intervention: {id: 1, assignedTo: 'test-technicien'} });
     http.expectOne('/api/incidents/7/history').flush([]);
     fixture.detectChanges();
     expect(el.querySelector('[data-testid="assignee"]')?.textContent).toContain('test-technicien');
     expect(el.querySelector('[data-testid="status"]')?.textContent).toContain('Affecté');
-    expect(button(el, 'IN_PROGRESS')).toBeTruthy();
   });
 
   it('une transition refusée par le serveur affiche son message et ne change pas l\'état', () => {

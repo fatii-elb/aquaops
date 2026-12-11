@@ -16,6 +16,9 @@ public record Viewer(String userId, String username, Set<String> roles) {
     }
 
     public boolean canSee(NotificationEntity n) {
+        if ("MANUAL_MESSAGE".equals(n.type)) {
+            return userId != null && userId.equals(n.recipientId);
+        }
         return seesEverything() || (username != null && username.equals(n.assignedTo));
     }
 }

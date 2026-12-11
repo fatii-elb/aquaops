@@ -2,7 +2,7 @@ import { Component, inject, input, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { NotificationToasts } from '../../features/notifications/notification-toasts';
 import { AuthService } from '../auth.service';
-import { PageKey, showInMenu, homePath, roleLabel } from '../permissions';
+import { PageKey, canAccessPage, showInMenu, homePath, roleLabel } from '../permissions';
 import { NotificationStream } from '../notification-stream';
 import { NotificationCenterStore } from '../../features/notifications-center/notification-center.store';
 
@@ -41,11 +41,11 @@ export class AppShell {
     { key: 'dashboard', page: 'dashboard', icon: 'grid_view', label: 'Tableau de bord', link: '/dashboard' },
     { key: 'assets', page: 'assets', icon: 'hub', label: 'Réseau & Actifs', link: '/assets' },
     { key: 'thresholds', page: 'thresholds', icon: 'tune', label: 'Seuils par zone', link: '/thresholds' },
-    { key: 'rules', page: 'rules', icon: 'rule', label: 'Règles de détection', link: '/rules' },
+    { key: 'rules', page: 'rules', icon: 'rule', label: 'Configuration de la détection', link: '/rules' },
     { key: 'telemetry', page: 'telemetry', icon: 'sensors', label: 'Télémétrie & Capteurs', link: '/telemetry' },
     { key: 'alerts', page: 'alerts', icon: 'warning', label: 'Alertes & Anomalies', link: '/alerts' },
     { key: 'notifications', page: 'notifications', icon: 'notifications', label: 'Notifications', link: '/notifications' },
-    { key: 'incidents', page: 'incidents', icon: 'emergency', label: 'Incidents', link: '/incidents' },
+    { key: 'incidents', page: 'incidents', icon: 'emergency', label: 'Centre de supervision', link: '/incidents' },
     { key: 'interventions', page: 'interventions', icon: 'engineering', label: 'Interventions', link: '/interventions' },
     { key: 'reports', page: 'reports', icon: 'analytics', label: 'Rapports & Analyses', link: '/reports' },
     { key: 'observability', page: 'observability', icon: 'monitor_heart', label: 'Observabilité', link: '/observability' },
@@ -64,6 +64,26 @@ export class AppShell {
 
   /** Rôle affiché sous le nom de l'utilisateur. */
   protected readonly roleName = roleLabel(this.hasAnyRole);
+
+  protected activeMenu(key: string): boolean {
+    const active = this.active();
+    return active === key || (key === 'rules' && active === 'thresholds') || (key === 'incidents' && active === 'alerts');
+  }
+
+  protected sectionTabs(): { key: PageKey; label: string; link: string }[] {
+    const active = this.active();
+    const tabs: { key: PageKey; label: string; link: string }[] =
+      active === 'rules' || active === 'thresholds' ? [
+        { key: 'rules', label: 'Règles de détection', link: '/rules' },
+        { key: 'thresholds', label: 'Seuils par zone', link: '/thresholds' },
+      ] : active === 'incidents' || active === 'alerts' ? [
+        { key: 'incidents', label: 'Incidents', link: '/incidents' },
+        { key: 'alerts', label: 'Anomalies', link: '/alerts' },
+      ] : [];
+    // Un technicien garde ses liens contextuels, pas une navigation vers les listes globales.
+    if (homePath(this.hasAnyRole) === '/interventions') return [];
+    return tabs.filter(t => canAccessPage(t.key, this.hasAnyRole));
+  }
 
   protected badge(): string {
     const n = this.center.unreadCount();

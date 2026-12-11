@@ -93,6 +93,6 @@ describe('divers', () => {
 
   it('formate une valeur avec son unité', () => {
     expect(formatValue(field('leakMinPressure'), 2.5).endsWith(' bar')).toBe(true);
-    expect(formatValue(field('leakMaxFlow'), 40)).toBe('40');
+    expect(formatValue(field('leakMaxFlow'), 40)).toBe('40 m³/h');
   });
 });

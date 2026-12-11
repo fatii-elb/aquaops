@@ -80,6 +80,49 @@ public class NotificationCenterService {
         return Optional.of(saved);
     }
 
+    /** Ecriture atomique du lot, publication uniquement apres commit. */
+    @Transactional
+    public int sendManual(Viewer sender, List<CommunicationController.Contact> targets,
+            CommunicationController.Message request, Integer zoneId) {
+        Instant now = clock.instant();
+        List<NotificationEntity> rows = targets.stream().map(target -> {
+            NotificationEntity n = new NotificationEntity();
+            n.type = "MANUAL_MESSAGE";
+            n.category = "MESSAGE";
+            n.title = request.title().trim();
+            n.message = request.message().trim();
+            n.severity = request.severity();
+            n.severityRank = NotificationFactory.severityRank(n.severity);
+            n.source = "manual";
+            n.actor = sender.username();
+            n.senderId = sender.userId();
+            n.recipientId = target.id();
+            n.recipientName = target.username();
+            n.incidentId = request.incidentId();
+            n.zoneId = zoneId;
+            n.occurredAt = now;
+            n.createdAt = now;
+            n.dedupKey = "manual:" + java.util.UUID.randomUUID();
+            return n;
+        }).toList();
+        List<NotificationEntity> saved = notifications.saveAllAndFlush(rows);
+        org.springframework.transaction.support.TransactionSynchronizationManager.registerSynchronization(
+            new org.springframework.transaction.support.TransactionSynchronization() {
+                @Override public void afterCommit() { saved.forEach(hub::publish); }
+            });
+        return saved.size();
+    }
+
+    @Transactional(readOnly = true)
+    public CommunicationController.SentPage sent(Viewer sender, Integer incidentId, int page) {
+        Specification<NotificationEntity> own = (root, query, cb) -> cb.and(
+            cb.equal(root.get("type"), "MANUAL_MESSAGE"), cb.equal(root.get("senderId"), sender.userId()),
+            incidentId == null ? cb.conjunction() : cb.equal(root.get("incidentId"), incidentId));
+        var rows = notifications.findAll(own, PageRequest.of(page, 20, Sort.by(Sort.Direction.DESC, "id")));
+        return new CommunicationController.SentPage(rows.getContent().stream().map(n ->
+            new CommunicationController.Sent(n.id, n.recipientName, n.title, n.message, n.incidentId, n.occurredAt)).toList(), rows.hasNext());
+    }
+
     /* ---------------- lecture ---------------- */
 
     @Transactional(readOnly = true)

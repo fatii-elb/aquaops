@@ -21,6 +21,10 @@
         }
       </div>
       <div class="flex shrink-0 flex-wrap items-center gap-space-xs">
+        <a routerLink="/notifications" [queryParams]="{ informIncident: inc.id }" data-testid="inform-incident"
+          class="flex items-center gap-1 rounded-lg bg-surface-container-high px-space-md py-space-sm font-label-md text-label-md font-semibold text-on-surface">
+          <span class="material-symbols-outlined text-[18px]">mail</span> Informer
+        </a>
         @for (s of forward(); track s) {
           <button type="button" [attr.data-action]="s" [disabled]="busy()" (click)="change(s)"
             class="flex items-center gap-1 rounded-lg px-space-md py-space-sm font-label-md text-label-md font-semibold shadow-sm transition-all disabled:opacity-50 {{ buttonClass(s) }}">
@@ -42,14 +46,21 @@
       <div class="flex flex-wrap items-end gap-space-sm rounded-lg bg-surface-container-low p-space-md">
         <div class="flex min-w-48 flex-1 flex-col gap-space-xs">
           <label for="assignee" class="font-label-sm text-label-sm font-semibold uppercase tracking-wider text-secondary">Technicien à affecter</label>
-          <input #who id="assignee" type="text" placeholder="ex. test-technicien"
-            class="rounded-lg bg-surface-container-lowest px-space-md py-space-sm font-body-md text-body-md focus:outline-none focus:ring-1 focus:ring-primary"
-            [value]="assignee()" (input)="assignee.set(who.value)" />
+          <select #who id="assignee" [disabled]="directoryLoading() || directoryError()" [value]="assignee()" (change)="assignee.set(who.value)"
+            class="rounded-lg bg-surface-container-lowest px-space-md py-space-sm font-body-md text-body-md focus:ring-primary">
+            <option value="">Sélectionner un technicien</option>
+            @for (t of technicians(); track t.username) {
+              <option [value]="t.username">{{ t.firstName }} {{ t.lastName }} ({{ t.username }})</option>
+            }
+          </select>
+          @if (directoryLoading()) { <p role="status">Chargement des techniciens…</p> }
+          @else if (directoryError()) { <p role="alert">Annuaire indisponible. <button type="button" (click)="loadTechnicians()" class="underline">Réessayer</button></p> }
+          @else if (!technicians().length) { <p>Aucun technicien actif disponible.</p> }
         </div>
-        <button type="button" data-action="ASSIGNED" [disabled]="busy()" (click)="change('ASSIGNED')"
+        <button type="button" data-action="ASSIGNED" [disabled]="busy() || directoryLoading() || directoryError() || !assignee()" (click)="change('ASSIGNED')"
           class="flex items-center gap-1 rounded-lg bg-primary px-space-md py-space-sm font-label-md text-label-md font-semibold text-on-primary shadow-sm transition-all hover:brightness-110 disabled:opacity-50">
           <span class="material-symbols-outlined text-[18px]">engineering</span>
-          {{ buttonLabel('ASSIGNED') }}
+          Affecter et préparer la mission
         </button>
       </div>
     }
@@ -114,7 +125,11 @@
 
    <!-- Interventions -->
   <!-- Interventions : masquées pour les rôles qui n'y ont pas accès (opérateur) ; le serveur refuserait la liste (403). -->
-  <app-intervention-list *appCanAccess="'interventions'" [incidentId]="inc.id" [incidentClosed]="inc.status === 'CLOSED'" />
+  @if (missionError()) { <p role="alert" class="rounded-lg bg-error-container p-space-md text-on-error-container">{{ missionError() }}</p> }
+  @if (canRepairMission()) {
+    <button type="button" (click)="repairMission()" [disabled]="busy()" class="self-start rounded-lg bg-surface-container-high px-space-md py-space-sm text-on-surface">Vérifier / réessayer la préparation de la mission</button>
+  }
+  <app-intervention-list *appCanAccess="'interventions'" [incidentId]="inc.id" [incidentClosed]="inc.status === 'CLOSED'" [revision]="missionRevision()" (missionsLoaded)="missionsLoaded($event)" />
 
   <!-- Chronologie -->
   <section class="flex flex-col gap-space-md rounded-xl bg-surface-container-lowest p-space-xl shadow-sm">

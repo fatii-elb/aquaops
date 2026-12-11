@@ -66,8 +66,8 @@ describe('AppShell : cloche et menu reliés au centre de notifications', () => {
     fixture.detectChanges();
   };
 
-  it('l’entrée Notifications du menu est un lien vers /notifications', () => {
-    expect(el.querySelector('nav a[href="/notifications"]')).not.toBeNull();
+  it('les notifications ne sont plus dans le menu', () => {
+    expect(el.querySelector('nav a[href="/notifications"]')).toBeNull();
   });
 
   it('ouvre le flux avec un ticket, jamais avec le jeton', () => {
@@ -76,7 +76,7 @@ describe('AppShell : cloche et menu reliés au centre de notifications', () => {
 
   it('affiche le nombre de non lues du service sur la cloche et dans le menu, et l’augmente en direct', () => {
     expect(el.querySelector('[data-testid="bell-count"]')!.textContent!.trim()).toBe('2');
-    expect(el.querySelector('[data-testid="nav-unread"]')!.textContent!.trim()).toBe('2');
+    expect(el.querySelector('[data-testid="nav-unread"]')).toBeNull();
     push(12, 'Nouvel incident #42');
     expect(el.querySelector('[data-testid="bell-count"]')!.textContent!.trim()).toBe('3');
   });

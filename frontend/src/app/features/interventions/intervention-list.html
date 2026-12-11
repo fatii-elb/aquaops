@@ -1,13 +1,7 @@
 <section class="flex flex-col gap-space-md rounded-xl bg-surface-container-lowest p-space-xl shadow-sm" data-testid="interventions">
   <div class="flex items-center justify-between">
     <h3 class="font-headline-md text-headline-md font-semibold text-on-surface">Interventions</h3>
-    @if (canManage() && !incidentClosed()) {
-      <button type="button" data-testid="create-intervention" [disabled]="busy()" (click)="create()"
-        class="flex items-center gap-1 rounded-lg bg-primary px-space-md py-space-sm font-label-md text-label-md font-semibold text-on-primary shadow-sm transition-all hover:brightness-110 disabled:opacity-50">
-        <span class="material-symbols-outlined text-[18px]">add</span>
-        Créer une intervention
-      </button>
-    }
+    <span class="text-secondary font-label-sm">Affectation depuis l’incident</span>
   </div>
 
   @for (item of items(); track item.id) {
@@ -23,19 +17,7 @@
         @if (item.assignedTo) { · technicien <strong class="text-on-surface" data-testid="technician">{{ item.assignedTo }}</strong> }
       </p>
 
-      @if (canManage() && item.status !== 'DONE') {
-        <div class="flex flex-wrap items-end gap-space-sm">
-          <input #team type="text" placeholder="Équipe" aria-label="Équipe" [value]="item.team ?? ''"
-            class="min-w-32 flex-1 rounded-lg bg-surface-container-lowest px-space-md py-space-sm font-body-sm text-body-sm focus:outline-none focus:ring-1 focus:ring-primary" />
-          <input #tech type="text" placeholder="Identifiant Keycloak (facultatif)" aria-label="Identifiant Keycloak du technicien" [value]="item.assignedTo ?? ''"
-            class="min-w-32 flex-1 rounded-lg bg-surface-container-lowest px-space-md py-space-sm font-body-sm text-body-sm focus:outline-none focus:ring-1 focus:ring-primary" />
-          <button type="button" data-testid="assign-intervention" [disabled]="busy()" (click)="assign(item, team.value, tech.value)"
-            class="flex items-center gap-1 rounded-lg bg-surface-container-high px-space-md py-space-sm font-label-md text-label-md font-semibold text-on-surface transition-colors hover:bg-surface-container-highest disabled:opacity-50">
-            <span class="material-symbols-outlined text-[18px]">engineering</span>
-            Affecter
-          </button>
-        </div>
-      }
+
 
       @if (next(item); as target) {
         <div>

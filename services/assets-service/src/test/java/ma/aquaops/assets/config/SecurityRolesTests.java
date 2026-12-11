@@ -95,6 +95,17 @@ class SecurityRolesTests {
     }
 
     @Test
+    void annuaireEtMissionRefusesAuxProfilsNonHabilites() throws Exception {
+        mvc.perform(get("/api/assets/users/technicians")).andExpect(status().isUnauthorized());
+        for (String role : List.of("operateur", "technicien")) {
+            mvc.perform(get("/api/assets/users/technicians").with(role(role))).andExpect(status().isForbidden());
+            mvc.perform(put("/api/assets/interventions/incident/1/mission").with(role(role))
+                .contentType(MediaType.APPLICATION_JSON).content("{\"technician\":\"tech1\"}"))
+                .andExpect(status().isForbidden());
+        }
+    }
+
+    @Test
     void convertisseurLitLesRolesKeycloak() {
         Jwt jwt = new Jwt("token", Instant.now(), Instant.now().plusSeconds(60),
             Map.of("alg", "none"),

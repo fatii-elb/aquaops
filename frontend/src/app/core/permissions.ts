@@ -38,7 +38,7 @@ export const PAGE_ROLES: Readonly<Record<PageKey, readonly Role[] | null>> = {
   // Interventions : le technicien ne voit que les siennes (filtré par le serveur).
   interventions: ['technicien', 'superviseur', 'administrateur'],
   reports: ['superviseur', 'administrateur'],
-  observability: ['superviseur', 'administrateur'],
+  observability: [],
   audit: ['superviseur', 'administrateur'],
 };
 
@@ -74,8 +74,7 @@ export function homePath(hasAnyRole: HasAnyRole): string {
 /** Navigation quotidienne : les droits d'accès directs restent définis par PAGE_ROLES. */
 export function showInMenu(page: PageKey, hasAnyRole: HasAnyRole): boolean {
   if (!canAccessPage(page, hasAnyRole)) return false;
-  if (homePath(hasAnyRole) === '/interventions') {
-    return page === 'interventions' || page === 'notifications';
-  }
+  if (['alerts', 'thresholds', 'notifications', 'observability'].includes(page)) return false;
+  if (homePath(hasAnyRole) === '/interventions') return page === 'interventions';
   return true;
 }

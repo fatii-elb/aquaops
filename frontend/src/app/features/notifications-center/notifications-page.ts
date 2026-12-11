@@ -10,6 +10,7 @@ import { ZoneNames } from '../incidents/zone-names';
 import { NotificationCenterStore } from './notification-center.store';
 import { NotificationDetail } from './notification-detail/notification-detail';
 import { NotificationList } from './notification-list/notification-list';
+import { MessageComposer } from './message-composer';
 import {
   CATEGORY_LABELS,
   CategoryKey,
@@ -35,7 +36,7 @@ const PERIOD_LABELS: Record<Period, string> = { all: 'Toute la période', today:
  */
 @Component({
   selector: 'app-notifications-page',
-  imports: [AppShell, StateBlock, Pagination, NotificationList, NotificationDetail],
+  imports: [AppShell, StateBlock, Pagination, NotificationList, NotificationDetail, MessageComposer],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './notifications-page.html',
 })

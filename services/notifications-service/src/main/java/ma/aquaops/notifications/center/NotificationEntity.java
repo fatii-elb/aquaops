@@ -79,6 +79,14 @@ public class NotificationEntity {
     @Column(length = 100)
     public String actor;
 
+    // Identité stable Keycloak : jamais une adresse ni un rôle mutable.
+    @Column(name = "recipient_id", length = 128)
+    public String recipientId;
+    @Column(name = "recipient_name", length = 100)
+    public String recipientName;
+    @Column(name = "sender_id", length = 128)
+    public String senderId;
+
     @Column(name = "dedup_key", nullable = false, length = 255)
     public String dedupKey;
 

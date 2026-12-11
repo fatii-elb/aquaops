@@ -39,6 +39,8 @@
       </div>
     </section>
 
+    <app-message-composer />
+
     <!-- Flux interrompu -->
     @if (!store.connected()) {
       <div role="status" data-testid="offline-banner" class="flex items-center gap-space-sm rounded-xl bg-amber-100 px-space-xl py-space-sm text-amber-900">

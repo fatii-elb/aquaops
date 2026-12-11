@@ -102,12 +102,12 @@ describe('route /observability (FE-11)', () => {
     expect(route?.providers?.length).toBe(1);
   });
 
-  it('laisse passer le superviseur', () => {
-    expect(runGuard({ isLoggedIn: () => true, hasAnyRole: (r) => r.includes('superviseur') })).toBe(true);
+  it('refuse le superviseur', () => {
+    expect(runGuard({ isLoggedIn: () => true, hasAnyRole: (r) => r.includes('superviseur') })).toBe('/forbidden');
   });
 
-  it("laisse passer l'administrateur", () => {
-    expect(runGuard({ isLoggedIn: () => true, hasAnyRole: (r) => r.includes('administrateur') })).toBe(true);
+  it("refuse l'administrateur", () => {
+    expect(runGuard({ isLoggedIn: () => true, hasAnyRole: (r) => r.includes('administrateur') })).toBe('/forbidden');
   });
 
   it('renvoie un opérateur vers /forbidden (403)', () => {

@@ -30,6 +30,8 @@ public class SecurityConfig {
                 .requestMatchers("/actuator/health/**").permitAll()
                 // NFR-10 : Prometheus lit les metriques sans jeton.
                 .requestMatchers(HttpMethod.GET, "/actuator/prometheus").permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/assets/users/contacts").hasAnyRole(TOUS)
+                .requestMatchers(HttpMethod.GET, "/api/assets/users/technicians").hasAnyRole(ECRITURE)
                 .requestMatchers("/api/assets/users", "/api/assets/users/**").hasRole("administrateur")
                 // Audit AVANT la regle generale GET : lecture seule, jamais d'ecriture par l'API.
                 .requestMatchers(HttpMethod.GET, "/api/assets/audit/**").hasAnyRole(AUDIT)

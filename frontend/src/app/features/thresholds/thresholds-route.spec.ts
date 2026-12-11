@@ -53,7 +53,9 @@ describe('route /thresholds (FR-13)', () => {
 
 describe('menu : « Seuils par zone »', () => {
   it('est un lien vers /thresholds pour l’administrateur', () => {
-    expect(shell(['administrateur']).querySelector('nav a[href="/thresholds"]')).not.toBeNull();
+    const el = shell(['administrateur']);
+    expect(el.querySelector('nav a[href="/thresholds"]')).toBeNull();
+    expect(el.querySelector('nav a[href="/rules"]')).not.toBeNull();
   });
 
   it('est masqué aux autres rôles', () => {
