@@ -1,20 +1,20 @@
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { loadAppConfig } from '../../core/app-config';
+import { UserManagement } from './user-management';
 import { AppShell } from '../../core/layout/app-shell';
 import { describeHttpError } from '../../shared/http-errors';
 import { StateBlock } from '../../shared/state-block/state-block';
 import { InterventionApi } from '../interventions/intervention-api';
-import { ADMIN_TOOLS, TeamSummary, keycloakConsoleUrl, summarizeTeams } from './administration-rules';
+import { ADMIN_TOOLS, TeamSummary, summarizeTeams } from './administration-rules';
 
 /**
  * Page Administration (FE-12). Réservée à l'administrateur (voir app.routes.ts).
- * Ne recrée ni la gestion des utilisateurs (console Keycloak), ni les actifs, ni le journal d'audit.
+ * Gestion des utilisateurs via le backend, sans console Keycloak pour les comptes métier.
  * Les équipes sont en lecture seule : aucune API d'équipes n'existe, l'équipe est saisie à l'affectation.
  */
 @Component({
   selector: 'app-administration',
-  imports: [AppShell, StateBlock, RouterLink],
+  imports: [AppShell, StateBlock, RouterLink, UserManagement],
   templateUrl: './administration.html',
 })
 export class Administration implements OnInit {
@@ -23,15 +23,13 @@ export class Administration implements OnInit {
   readonly state = signal<'loading' | 'ready' | 'empty' | 'error'>('loading');
   readonly teams = signal<TeamSummary[]>([]);
   readonly error = signal('');
-  readonly consoleUrl = signal<string | null>(null);
 
   readonly tools = computed(() =>
-    ADMIN_TOOLS.map((tool) => ({ ...tool, href: tool.key === 'keycloak' ? this.consoleUrl() : tool.key === 'thresholds' ? '/thresholds' : null })),
+    ADMIN_TOOLS.filter(tool => !tool.soon && tool.key !== 'keycloak').map((tool) => ({ ...tool, href: tool.key === 'thresholds' ? '/thresholds' : null })),
   );
 
   ngOnInit(): void {
     this.load();
-    void loadAppConfig().then((config) => this.consoleUrl.set(keycloakConsoleUrl(config.issuer)));
   }
 
   load(): void {

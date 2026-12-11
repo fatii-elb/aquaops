@@ -50,13 +50,17 @@ export class IncidentPanel {
 
   private readonly next = computed(() => {
     const current = this.incident();
-    return current ? nextStatuses(current.status) : [];
+    if (!current) return [];
+    const allowed = nextStatuses(current.status);
+    if (this.auth.hasAnyRole(['administrateur', 'superviseur'])) return allowed;
+    if (this.auth.hasAnyRole(['operateur'])) return allowed.filter(status => status === 'CONFIRMED');
+    return [];
   });
   /** Étapes suivantes (confirmer, démarrer, résoudre) : boutons principaux. */
   protected readonly forward = computed(() => this.next().filter((s) => s !== 'ASSIGNED' && s !== 'CLOSED'));
   protected readonly canAssign = computed(() => this.next().includes('ASSIGNED'));
   protected readonly canClose = computed(() => this.next().includes('CLOSED'));
-  protected readonly finished = computed(() => this.next().length === 0);
+  protected readonly finished = computed(() => this.incident()?.status === 'CLOSED');
   protected readonly canComment = computed(() => {
     const current = this.incident();
     return current !== null && !isClosed(current.status);
@@ -121,7 +125,7 @@ export class IncidentPanel {
   /** Confirmer, affecter, démarrer, résoudre ou clore. Le serveur refuse une transition interdite (message affiché). */
   protected change(status: IncidentStatus): void {
     const current = this.incident();
-    if (!current || this.busy()) {
+    if (!current || this.busy() || !this.next().includes(status)) {
       return;
     }
     let assignee = current.assignee;

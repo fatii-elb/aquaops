@@ -1,6 +1,7 @@
 {
   "id": "8e28634c-f72c-444d-a855-8757820f9784",
   "realm": "aquaops",
+  "loginTheme": "aquaops",
   "notBefore": 0,
   "defaultSignatureAlgorithm": "RS256",
   "revokeRefreshToken": false,

@@ -104,9 +104,8 @@ layout, the ports, the API path prefixes and the environment variables.
 ## 3. Start the infrastructure
 
 ```bash
-cd deploy
-docker compose up -d
-docker compose ps
+bash deploy/start-local.sh
+docker compose -f deploy/docker-compose.yml ps
 ```
 
 This starts PostgreSQL, Kafka and Keycloak, creates the service databases listed
@@ -135,8 +134,7 @@ Commands to stop, restart or reset, the checks, and the `.env` rules are all in
 From the repository root, in a **new Git Bash window per service**:
 
 ```bash
-cd services/assets-service
-./mvnw spring-boot:run
+bash deploy/start-assets.sh
 ```
 
 The service is ready when the log shows `Started ...Application`.
@@ -147,7 +145,7 @@ Stop it with **Ctrl+C** (see [§6](#6-known-problems) if the port stays busy).
 > in the background and send its log to a file:
 >
 > ```bash
-> ./mvnw spring-boot:run > ~/assets.log 2>&1 &
+> bash deploy/start-assets.sh > ~/assets.log 2>&1 &
 > tail -f ~/assets.log    # follow the log; Ctrl+C here stops tail, not the service
 > ```
 >
@@ -273,11 +271,11 @@ created at the first import (see [`docs/keycloak/README.md`](keycloak/README.md)
 Passwords are **temporary**: Keycloak asks for a new one at the first login.
 `superviseur1` and `admin1` must also set up an **authenticator app (OTP)**
 at the first login (FR-25). The import only happens when the realm does not exist
-yet: after changing `aquaops-realm.json`, recreate Keycloak (`docker compose down`
-then `up -d`; see "Au quotidien" in [`deploy/README.md`](../deploy/README.md)).
+yet. Do not delete volumes to update a live realm. The automatic provisioning
+and migration procedure is documented in [user management](keycloak/user-management.md).
 
-> A user created by hand in the console is **lost after `docker compose down`**.
-> Add it to `aquaops-realm.json` instead. Use `stop`/`start` for daily work.
+> Keycloak users are persisted after migration to `keycloakdata`. `docker compose
+> down -v` deletes the realm, users and technical secret; never use it for an upgrade.
 
 ---
 

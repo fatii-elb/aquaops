@@ -1,4 +1,5 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { AppShell } from '../../core/layout/app-shell';
@@ -6,7 +7,9 @@ import { AuthService } from '../../core/auth.service';
 import { Pagination } from '../../shared/pagination/pagination';
 import { StateBlock } from '../../shared/state-block/state-block';
 import { describeHttpError } from '../../shared/http-errors';
-import { formatDateTime } from '../incidents/incident-rules';
+import { formatDateTime, priorityLabel, typeLabel } from '../incidents/incident-rules';
+import { IncidentApi } from '../incidents/incident-api';
+import { Incident } from '../incidents/incident.model';
 import { InterventionApi } from './intervention-api';
 import {
   INTERVENTION_STATUS_LABELS,
@@ -29,6 +32,12 @@ import {
 })
 export class InterventionsPage implements OnInit {
   private api = inject(InterventionApi);
+  private incidentApi = inject(IncidentApi);
+  private destroyRef = inject(DestroyRef);
+  protected readonly context = signal<{ missionId: number; data: Incident | null; error: boolean } | null>(null);
+  protected readonly typeLabel = typeLabel;
+  protected readonly priorityLabel = priorityLabel;
+  private contextRequestId = 0;
   private auth = inject(AuthService);
   private route = inject(ActivatedRoute);
 
@@ -86,6 +95,25 @@ export class InterventionsPage implements OnInit {
     this.load(0);
   }
 
+  protected openContext(item: Intervention): void {
+    const request = ++this.contextRequestId;
+    if (this.context()?.missionId === item.id) {
+      this.context.set(null);
+      return;
+    }
+    if (!this.items().some(i => i.id === item.id && i.assignedTo === this.auth.username)) return;
+    this.context.set({ missionId: item.id, data: null, error: false });
+    this.incidentApi.get(item.incidentId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: data => { if (request === this.contextRequestId) this.context.set({ missionId: item.id, data, error: false }); },
+      error: () => { if (request === this.contextRequestId) this.context.set({ missionId: item.id, data: null, error: true }); },
+    });
+  }
+
+  protected quickStatus(status: InterventionStatus | ''): void {
+    this.status = status;
+    this.load(0);
+  }
+
   protected apply(): void {
     if (this.from && this.to && this.from > this.to) {
       this.error.set('La date de début doit précéder la date de fin.');
@@ -120,11 +148,21 @@ export class InterventionsPage implements OnInit {
     this.load(0);
   }
 
+  protected emptyMessage(): string {
+    if (this.q || this.status || this.team || this.assignedTo || this.incidentId || this.interventionId || this.from || this.to || this.mineOnly) {
+      return 'Aucune intervention ne correspond à ces filtres. Réinitialisez les filtres pour élargir la recherche.';
+    }
+    return this.isTechnicianOnly()
+      ? 'Aucune mission ne vous est affectée. Le superviseur doit vous affecter une intervention avec votre identifiant de connexion.'
+      : 'Aucune intervention créée. Ouvrez un incident pour créer puis affecter une intervention.';
+  }
+
   protected retry(): void {
     this.load(this.page());
   }
 
   protected assign(item: Intervention, team: string, assignedTo: string): void {
+    if (!this.canManage() || item.status === 'DONE') return;
     if (!team.trim()) {
       this.actionError.set("Indique l'équipe à affecter.");
       return;
@@ -135,7 +173,7 @@ export class InterventionsPage implements OnInit {
   /** Le serveur reste juge : un autre utilisateur reçoit 403, affiché ici. */
   protected advance(item: Intervention): void {
     const status = nextStatus(item.status);
-    if (status) {
+    if (status && this.canAdvance(item)) {
       this.run(this.api.changeStatus(item.id, status), 'Changement de statut impossible.');
     }
   }
@@ -164,12 +202,16 @@ export class InterventionsPage implements OnInit {
 
   private load(page: number): void {
     const id = ++this.requestId;
+    ++this.contextRequestId;
+    this.context.set(null);
     this.loading.set(true);
     this.error.set(null);
     this.api.search(this.query(page)).subscribe({
       next: (result) => {
         if (id !== this.requestId) return;
-        this.items.set(result.content);
+        this.items.set(this.isTechnicianOnly() && this.auth.hasAnyRole(['technicien'])
+          ? result.content.filter(item => !!this.auth.username && item.assignedTo === this.auth.username)
+          : result.content);
         this.page.set(result.page);
         this.total.set(result.totalElements);
         this.loading.set(false);

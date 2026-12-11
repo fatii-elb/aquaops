@@ -1,7 +1,8 @@
-import { Component, OnDestroy, OnInit, computed, effect, inject, signal } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { Component, DestroyRef, OnDestroy, OnInit, computed, effect, inject, signal } from '@angular/core';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute } from '@angular/router';
 import { AppShell } from '../../../core/layout/app-shell';
+import { AuthService } from '../../../core/auth.service';
 import { NotificationStream } from '../../../core/notification-stream';
 import { IncidentApi } from '../incident-api';
 import { IncidentCreate } from '../incident-create/incident-create';
@@ -21,6 +22,8 @@ import { ZoneNames } from '../zone-names';
 })
 export class IncidentCenter implements OnInit, OnDestroy {
   private api = inject(IncidentApi);
+  private auth = inject(AuthService);
+  protected readonly canCreate = this.auth.hasAnyRole(['administrateur', 'superviseur', 'operateur']);
   private stream = inject(NotificationStream);
   private route = inject(ActivatedRoute);
   protected zones = inject(ZoneNames);
@@ -32,6 +35,8 @@ export class IncidentCenter implements OnInit, OnDestroy {
   protected readonly loaded = signal(false);
   protected readonly error = signal(false);
   protected readonly statusFilter = signal<IncidentStatus | ''>('');
+  protected readonly scopeFilter = signal<'all' | 'active' | 'resolved'>('all');
+  protected readonly typeFilter = signal('');
   protected readonly priorityFilter = signal<Priority | ''>('');
   protected readonly query = signal('');
   protected readonly showCreate = signal(false);
@@ -47,11 +52,16 @@ export class IncidentCenter implements OnInit, OnDestroy {
 
   protected readonly rows = computed(() => {
     const status = this.statusFilter();
+    const scope = this.scopeFilter();
+    const type = this.typeFilter();
     const priority = this.priorityFilter();
     const q = this.query().trim().toLowerCase();
     const unassigned = this.unassignedOnly();
     const zone = this.zoneFilter();
     const filtered = this.incidents().filter((i) => {
+      const resolved = i.status === 'RESOLVED' || i.status === 'CLOSED';
+      if ((scope === 'active' && resolved) || (scope === 'resolved' && !resolved)) return false;
+      if (type && i.type !== type) return false;
       if (status && i.status !== status) {
         return false;
       }
@@ -101,6 +111,20 @@ export class IncidentCenter implements OnInit, OnDestroy {
   private lastTick = this.stream.tick();
 
   constructor() {
+    // Les raccourcis du dashboard et des notifications appliquent réellement les filtres.
+    const destroyRef = inject(DestroyRef);
+    this.route.queryParamMap?.pipe(takeUntilDestroyed(destroyRef)).subscribe(params => {
+      const status = params.get('status');
+      const priority = params.get('priority');
+      const zone = Number(params.get('zoneId'));
+      this.scopeFilter.set(status === 'active' || status === 'resolved' ? status : 'all');
+      this.statusFilter.set(STAGES.some(stage => stage.status === status) ? status as IncidentStatus : '');
+      this.priorityFilter.set(PRIORITIES.some(p => p === priority) ? priority as Priority : '');
+      this.unassignedOnly.set(params.get('unassigned') === 'true');
+      this.zoneFilter.set(Number.isInteger(zone) && zone > 0 ? zone : null);
+      this.typeFilter.set(params.get('type') ?? '');
+      this.picked.set(null);
+    });
     // Adresse /incidents/:id : on choisit cet incident.
     effect(() => {
       const id = Number(this.routeId()?.get('id'));
@@ -150,6 +174,17 @@ export class IncidentCenter implements OnInit, OnDestroy {
 
   /** Zones présentes dans la liste, pour le filtre de zone. */
   protected readonly zoneOptions = computed(() => [...new Set(this.incidents().map((i) => i.zoneId))].sort((x, y) => x - y));
+
+  protected clearShortcutFilters(): void {
+    this.scopeFilter.set('all');
+    this.typeFilter.set('');
+    this.statusFilter.set('');
+    this.priorityFilter.set('');
+    this.zoneFilter.set(null);
+    this.unassignedOnly.set(false);
+    this.query.set('');
+    this.picked.set(null);
+  }
 
   protected toggleUnassigned(): void {
     this.unassignedOnly.set(!this.unassignedOnly());

@@ -1,0 +1,60 @@
+<section id="users" class="mb-space-xl rounded-xl bg-surface-container-lowest p-space-lg shadow-sm" aria-label="Gestion des utilisateurs">
+  <div class="flex flex-wrap items-center justify-between gap-space-sm">
+    <div><h2 class="font-headline-md text-headline-md font-bold text-on-surface">Utilisateurs et rôles</h2>
+      <p class="text-body-sm text-secondary">Les modifications sont enregistrées directement dans Keycloak.</p></div>
+    @if (!opened()) {<button type="button" class="rounded-lg bg-primary px-space-md py-space-sm text-on-primary" (click)="open()">Gérer les utilisateurs</button>}
+    @else {<button type="button" class="rounded-lg bg-primary px-space-md py-space-sm text-on-primary" [disabled]="busy() || !!mode()" (click)="begin('create')">+ Ajouter un utilisateur</button>}
+  </div>
+  @if (opened()) {
+    <p class="mt-space-sm text-body-sm text-secondary">Les comptes administrateurs et privilégiés sont protégés : leurs modifications sensibles restent réservées à la console de sécurité.</p>
+    @if (error()) {<p role="alert" class="mt-space-sm text-error">{{error()}}</p>}
+    @if (success()) {<p role="status" class="mt-space-sm text-primary">{{success()}}</p>}
+    @if (mode()) {
+      <form #userForm="ngForm" (ngSubmit)="submit()" class="my-space-md rounded-xl border border-outline-variant p-space-md">
+        <h3 class="mb-space-sm font-semibold text-on-surface">{{mode()==='create' ? 'Nouveau compte' : 'Modifier : '+selected()?.username}}</h3>
+        <div class="grid gap-space-sm md:grid-cols-2">
+          @if (mode()==='create') {<label class="flex flex-col gap-1">Identifiant<input name="username" [(ngModel)]="form.username" required pattern="[A-Za-z0-9._-]{3,64}" class="rounded-lg border border-outline-variant p-2" /></label>}
+          @if (mode()==='create' || mode()==='profile') {
+            <label class="flex flex-col gap-1">Prénom<input name="firstName" [(ngModel)]="form.firstName" required maxlength="100" class="rounded-lg border border-outline-variant p-2" /></label>
+            <label class="flex flex-col gap-1">Nom<input name="lastName" [(ngModel)]="form.lastName" required maxlength="100" class="rounded-lg border border-outline-variant p-2" /></label>
+            <label class="flex flex-col gap-1">Email<input name="email" type="email" email [(ngModel)]="form.email" required maxlength="254" class="rounded-lg border border-outline-variant p-2" /></label>
+          }
+          @if (mode()==='create' || mode()==='role') {<label class="flex flex-col gap-1">Rôle<select name="role" [(ngModel)]="form.role" class="rounded-lg border border-outline-variant p-2">@for(r of roles;track r.id){<option [value]="r.id">{{r.label}}</option>}</select></label>}
+          @if (mode()==='create' || mode()==='password') {<label class="flex flex-col gap-1">Mot de passe temporaire (12 caractères minimum)<input name="password" type="password" autocomplete="new-password" [(ngModel)]="form.password" required minlength="12" maxlength="128" class="rounded-lg border border-outline-variant p-2" /></label>}
+        </div>
+        @if(mode()==='create'){<p class="mt-space-sm text-body-sm text-secondary">Le nouvel utilisateur devra modifier son mot de passe et configurer son OTP à la première connexion.</p>}
+        @if(mode()==='role'){<p class="mt-space-sm text-body-sm text-secondary">Le rôle métier existant sera remplacé et les sessions révoquées. Un administrateur créé ou promu devient un compte protégé.</p>}
+        @if(mode()==='enabled'){<p class="mt-space-sm">Confirmer {{selected()?.enabled ? 'la désactivation' : 'la réactivation'}} de ce compte ?</p>}
+        @if(mode()==='mfa'){<p class="mt-space-sm">Demander la configuration OTP à la prochaine connexion (ne supprime pas les OTP existants).</p>}
+        @if(mode()==='logout'){<p class="mt-space-sm">Révoquer les sessions de cet utilisateur ? Les jetons déjà émis peuvent rester valides jusqu’à expiration.</p>}
+        <div class="mt-space-md flex flex-wrap gap-space-sm">
+          <button type="submit" [disabled]="busy() || userForm.invalid" class="rounded-lg bg-primary px-space-md py-space-sm text-on-primary disabled:opacity-50">Confirmer</button>
+          <button type="button" [disabled]="busy()" (click)="cancel()" class="rounded-lg border border-outline-variant px-space-md py-space-sm">Annuler</button>
+        </div>
+      </form>
+    }
+    @if(busy()){<p role="status" class="mt-space-md">Chargement…</p>}
+    @if(!busy() && !error() && users().length===0){<p class="mt-space-md text-secondary">Aucun compte sur cette page.</p>}
+    <div class="mt-space-md overflow-x-auto">
+      <table class="w-full text-left text-body-sm"><thead class="bg-surface-container-low text-secondary"><tr><th class="p-2">Compte</th><th class="p-2">Rôle</th><th class="p-2">Statut</th><th class="p-2">Actions</th></tr></thead>
+        <tbody>@for(u of users();track u.id){<tr class="border-t border-outline-variant/30 align-top"><td class="p-2"><strong>{{u.username}}</strong><div>{{u.firstName}} {{u.lastName}}</div><div class="text-secondary">{{u.email}}</div></td>
+          <td class="p-2">@for(r of u.roles;track r){<div>{{label(r)}}</div>} @if(!u.roles.length){—}</td>
+          <td class="p-2">{{u.enabled?'Actif':'Désactivé'}} @if(u.otpRequired){<div class="text-secondary">Configuration OTP requise</div>}</td>
+          <td class="p-2">@if(u.protectedAccount){<span class="text-secondary">Compte protégé</span>}@else{<div class="flex flex-wrap gap-2 text-primary">
+            <button type="button" [disabled]="busy() || !!mode()" (click)="begin('profile',u)">Profil</button>
+            <button type="button" [disabled]="busy() || !!mode()" (click)="begin('role',u)">Rôle</button>
+            <button type="button" [disabled]="busy() || !!mode()" (click)="begin('enabled',u)">{{u.enabled?'Désactiver':'Réactiver'}}</button>
+            <button type="button" [disabled]="busy() || !!mode()" (click)="begin('password',u)">Mot de passe</button>
+            <button type="button" [disabled]="busy() || !!mode()" (click)="begin('mfa',u)">Exiger OTP</button>
+            <button type="button" [disabled]="busy() || !!mode()" (click)="begin('logout',u)">Révoquer sessions</button>
+          </div>}</td></tr>}</tbody>
+      </table>
+    </div>
+    <div class="mt-space-md flex flex-wrap items-center gap-space-sm">
+      <button type="button" [disabled]="busy() || !!mode() || page()===0" (click)="load(page()-1)" class="rounded-lg border border-outline-variant px-3 py-2 disabled:opacity-50">Précédent</button>
+      <span>Page {{page()+1}}</span>
+      <button type="button" [disabled]="busy() || !!mode() || !hasMore()" (click)="load(page()+1)" class="rounded-lg border border-outline-variant px-3 py-2 disabled:opacity-50">Suivant</button>
+      <button type="button" [disabled]="busy() || !!mode()" (click)="load()" class="text-primary">Actualiser</button>
+    </div>
+  }
+</section>

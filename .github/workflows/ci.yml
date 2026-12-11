@@ -223,6 +223,19 @@ jobs:
       - name: Production build
         run: npm run build -- --configuration production
 
+  keycloak-provision:
+    name: Keycloak provisioning
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Provisioning and migration unit tests
+        run: python3 -B -m unittest discover -s docs/keycloak -p 'test_*.py' -v
+      - name: Isolated real Keycloak smoke test
+        run: bash deploy/test/tests/test-keycloak-provision.sh
+
   # ---------------------------------------------------------------------------
   # One stable check name for branch protection, whatever the matrix contains.
   # Fails if any job above failed, was cancelled or was skipped.
@@ -230,7 +243,7 @@ jobs:
   ci-result:
     name: CI result
     if: always()
-    needs: [java, java-postgres, frontend]
+    needs: [java, java-postgres, frontend, keycloak-provision]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -239,9 +252,10 @@ jobs:
           JAVA: ${{ needs.java.result }}
           JAVA_POSTGRES: ${{ needs.java-postgres.result }}
           FRONTEND: ${{ needs.frontend.result }}
+          KEYCLOAK_PROVISION: ${{ needs.keycloak-provision.result }}
         run: |
-          echo "java=$JAVA java-postgres=$JAVA_POSTGRES frontend=$FRONTEND"
-          for r in "$JAVA" "$JAVA_POSTGRES" "$FRONTEND"; do
+          echo "java=$JAVA java-postgres=$JAVA_POSTGRES frontend=$FRONTEND keycloak=$KEYCLOAK_PROVISION"
+          for r in "$JAVA" "$JAVA_POSTGRES" "$FRONTEND" "$KEYCLOAK_PROVISION"; do
             if [ "$r" != "success" ]; then
               echo "::error::At least one CI job did not succeed"
               exit 1

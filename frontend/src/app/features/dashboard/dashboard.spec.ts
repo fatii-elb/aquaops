@@ -206,6 +206,7 @@ describe('Dashboard', () => {
 
   it('administrateur : tuiles et raccourcis mènent vers Télémétrie, Actifs et Seuils', async () => {
     const el = await createAs('administrateur');
+    expect(q(el, 'role-priorities')?.textContent).toContain('Sources de données accessibles');
     expect(q(el, 'kpi-flow')?.getAttribute('href')).toBe('/telemetry');
     expect(q(el, 'kpi-reservoirs')?.getAttribute('href')).toBe('/assets');
     expect(q(el, 'kpi-sensors')?.getAttribute('href')).toContain('/telemetry');
@@ -215,12 +216,19 @@ describe('Dashboard', () => {
 
   it('opérateur : Télémétrie reste un lien, Actifs et Seuils sont masqués', async () => {
     const el = await createAs('operateur');
+    expect(q(el, 'role-priorities')?.textContent).toContain('Capteurs silencieux');
     expect(q(el, 'kpi-flow')?.getAttribute('href')).toBe('/telemetry');
     expect(q(el, 'kpi-reservoirs')?.hasAttribute('href')).toBe(false);
     expect(q(el, 'kpi-reservoirs')?.textContent).toContain('83%');
     expect(q(el, 'link-assets')).toBeNull();
     expect(q(el, 'link-thresholds')).toBeNull();
     expect(el.querySelector('a[href^="/assets"], a[href^="/thresholds"]')).toBeNull();
+  });
+
+  it('superviseur : priorités opérationnelles et accès aux interventions', async () => {
+    const el = await createAs('superviseur');
+    expect(q(el, 'role-priorities')?.textContent).toContain('Incidents non affectés');
+    expect(q(el, 'role-priorities')?.querySelector('a[href="/interventions"]')).not.toBeNull();
   });
 
   it('technicien : aucun lien vers Télémétrie, Actifs ou Seuils, mais les indicateurs restent affichés', async () => {
@@ -258,8 +266,8 @@ describe('Dashboard', () => {
     expect(q(el, 'kpi-pressure')?.textContent).toContain('2,1');
     expect(q(el, 'kpi-flow')?.textContent).toContain('40');
     expect(q(el, 'donut-total')?.textContent).toContain('4');
-    expect(el.querySelectorAll('[data-zone]').length).toBe(2);
-    expect(q(el, 'map-focus')?.textContent).toContain('Nord • Critique');
+    expect(q(el, 'network-map')).toBeNull();
+    expect(el.textContent).toContain('État des zones');
     expect(el.querySelectorAll('[data-source]').length).toBe(4);
     // Météo, réservoirs et qualité de l'eau : valeurs du backend
     expect(q(el, 'weather')?.textContent).toContain('22°C • Ciel dégagé');

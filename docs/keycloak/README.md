@@ -1,7 +1,7 @@
 # Realm Keycloak `aquaops`
 
 Fichier : `aquaops-realm.json`, importé au démarrage (`--import-realm`) **seulement si le realm n'existe pas encore**.
-Après une modification : `docker compose down` puis `up -d` (le realm de la base interne est alors recréé).
+Le realm vivant est conservé dans le volume `keycloakdata`. Ne pas supprimer le volume pour modifier le realm ; appliquer les migrations ciblées. Voir [gestion automatique des comptes](user-management.md).
 
 ## Ce que contient le realm
 

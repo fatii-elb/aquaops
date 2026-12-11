@@ -189,6 +189,8 @@ describe('IncidentPanel', () => {
     Object.assign(TestBed.inject(AuthService), { hasAnyRole: (w: string[]) => w.includes('operateur') });
     const el: HTMLElement = create().nativeElement;
     expect(el.querySelector('[data-testid="interventions"]')).toBeNull();
+    expect(button(el, 'CONFIRMED')).not.toBeNull();
+    expect(button(el, 'CLOSED')).toBeNull();
     expect(el.querySelector('[data-testid="create-intervention"], [data-testid="advance-intervention"]')).toBeNull();
     http.expectNone((r) => r.url.startsWith('/api/assets/interventions'));
   });

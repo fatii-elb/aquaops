@@ -6,7 +6,7 @@
       <div class="flex min-w-0 flex-col gap-space-2xs">
         <h1 class="font-display-md text-display-md tracking-tight text-on-surface">Observabilité</h1>
         <p class="max-w-3xl font-body-md text-body-md text-on-surface-variant">
-          État des services AquaOps et accès aux outils de supervision. Le contrôle est rafraîchi toutes les {{ refreshMs / 1000 }} secondes.
+          Disponibilité des sources interrogées par le service Dashboard. Un état INCONNU signifie qu’aucun contrôle de cette source n’est disponible. Actualisation toutes les {{ refreshMs / 1000 }} secondes.
         </p>
         @if (lastCheckedAt()) {
           <p class="font-label-sm text-label-sm text-secondary" data-testid="last-checked">
@@ -58,17 +58,6 @@
         </p>
       }
 
-      <!-- ===== Outils de supervision ===== -->
-      <section aria-label="Outils de supervision" class="flex flex-col gap-space-sm rounded-xl bg-surface-container-lowest p-space-xl shadow-sm">
-        <h2 class="font-headline-md text-headline-md text-on-surface">Outils de supervision</h2>
-        <p class="font-body-md text-body-md text-on-surface-variant">
-          Les panneaux Grafana et les traces seront activés au Sprint 5 (NFR-10, NFR-11). En attendant, les liens sont configurables.
-        </p>
-        <ul class="flex flex-wrap gap-space-md font-label-md text-label-md">
-          <li><a class="text-primary underline" href="#" data-testid="link-grafana">Grafana</a></li>
-          <li><a class="text-primary underline" href="#" data-testid="link-traces">Traces</a></li>
-        </ul>
-      </section>
     }
   </div>
 </app-shell>

@@ -83,12 +83,13 @@ Les tables sont créées au démarrage par Hibernate (`ddl-auto: update`).
 
 ## Lancer, tester
 
-Démarrer l'infrastructure (PostgreSQL, Kafka, Keycloak) depuis `deploy/` : `docker compose up -d`.
-Elle crée la base `aquaops_assets`.
+Depuis la racine du dépôt :
 
-    cd services/assets-service
-    ./mvnw spring-boot:run     # démarrer le service
-    ./mvnw verify              # tests
+    bash deploy/start-assets.sh   # infrastructure, Keycloak, secret et service
+
+Le lanceur configure automatiquement le compte de gestion des utilisateurs.
+Pour les tests : `cd services/assets-service && bash ./mvnw verify`.
+Voir [gestion des comptes](../../docs/keycloak/user-management.md).
 
 Les tests d'intégration demandent PostgreSQL démarré et la base `aquaops_assets`. Ils n'ont **pas** besoin de Kafka : le consommateur d'audit est désactivé pendant les tests (`src/test/resources/application.properties`). Voir `docs/testing.md`.
 

@@ -1,6 +1,6 @@
 import { Component, DestroyRef, OnInit, ViewEncapsulation, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { interval } from 'rxjs';
+import { EMPTY, Subject, interval, merge, catchError } from 'rxjs';
 import { switchMap, startWith } from 'rxjs/operators';
 import { AppShell } from '../../core/layout/app-shell';
 import { describeHttpError } from '../../shared/http-errors';
@@ -10,7 +10,7 @@ import { ServiceStatusDataSource } from './service-status-data-source';
 /**
  * Observabilité (FE-11) : état des services supervisés, rafraîchi périodiquement.
  * Réservé aux rôles superviseur et administrateur (voir app.routes.ts).
- * Construite sur un mock ; branchement sur une vraie route d'état à faire plus tard.
+ * Les états viennent des sources réellement interrogées par dashboard-service.
  */
 @Component({
   selector: 'app-observability',
@@ -23,6 +23,7 @@ import { ServiceStatusDataSource } from './service-status-data-source';
 export class Observability implements OnInit {
   private source = inject(ServiceStatusDataSource);
   private destroyRef = inject(DestroyRef);
+  private readonly manualRefresh = new Subject<void>();
 
   /** Intervalle de rafraîchissement : 10 s (critère FE-11 : DOWN en 30 s au plus). */
   readonly refreshMs = 10_000;
@@ -34,10 +35,16 @@ export class Observability implements OnInit {
   readonly lastCheckedAt = signal<string | null>(null);
 
   ngOnInit(): void {
-    interval(this.refreshMs)
+    merge(interval(this.refreshMs), this.manualRefresh)
       .pipe(
         startWith(0),
-        switchMap(() => this.source.getStatuses()),
+        switchMap(() => this.source.getStatuses().pipe(catchError((err: unknown) => {
+          this.error.set(`Supervision indisponible — ${describeHttpError(err, 'l’état des services').message}`);
+          this.loading.set(false);
+          this.statuses.set([]);
+          this.lastCheckedAt.set(null);
+          return EMPTY;
+        }))),
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe({
@@ -45,11 +52,7 @@ export class Observability implements OnInit {
           this.statuses.set(statuses);
           this.error.set(null);
           this.loading.set(false);
-          this.lastCheckedAt.set(statuses[0]?.checkedAt ?? new Date().toISOString());
-        },
-        error: (err: unknown) => {
-          this.error.set(`Supervision indisponible — ${describeHttpError(err, 'l’état des services').message}`);
-          this.loading.set(false);
+          this.lastCheckedAt.set(statuses.find(s => s.checkedAt !== 'Non contrôlé')?.checkedAt ?? null);
         },
       });
   }
@@ -58,17 +61,7 @@ export class Observability implements OnInit {
   retry(): void {
     this.loading.set(true);
     this.error.set(null);
-    this.source.getStatuses().subscribe({
-      next: (statuses) => {
-        this.statuses.set(statuses);
-        this.lastCheckedAt.set(statuses[0]?.checkedAt ?? new Date().toISOString());
-        this.loading.set(false);
-      },
-      error: (err: unknown) => {
-        this.error.set(`Supervision indisponible — ${describeHttpError(err, 'l’état des services').message}`);
-        this.loading.set(false);
-      },
-    });
+    this.manualRefresh.next();
   }
 
   /** Classe CSS d'une pastille selon l'état. */

@@ -21,11 +21,13 @@
           <span class="h-2 w-2 animate-pulse rounded-full bg-error"></span>
           <span>Incidents actifs : <strong class="font-semibold" data-testid="active-count">{{ activeCount() }}</strong></span>
         </div>
+        @if (canCreate) {
         <button type="button" data-testid="open-create" (click)="showCreate.set(true)"
           class="flex items-center gap-space-xs rounded-lg bg-linear-to-r from-primary to-primary-container px-space-md py-space-sm font-label-md text-label-md text-on-primary shadow-sm transition-all hover:brightness-105 active:scale-[0.98]">
           <span class="material-symbols-outlined text-[18px]">add_alert</span>
           Déclarer un incident manuel
         </button>
+        }
       </div>
     </section>
 
@@ -98,6 +100,9 @@
               [value]="query()" (input)="query.set(q.value)" />
           </div>
           <div class="flex flex-wrap items-center gap-space-sm">
+            @if (scopeFilter() !== 'all' || typeFilter()) {
+              <button type="button" (click)="clearShortcutFilters()" class="rounded-full bg-primary-fixed px-space-sm py-1 font-label-sm font-semibold text-on-primary-fixed">{{ scopeFilter() === 'active' ? 'Actifs' : scopeFilter() === 'resolved' ? 'Résolus' : 'Filtre' }} {{ typeFilter() }} · Effacer</button>
+            }
             <button type="button" data-testid="filter-unassigned" [attr.aria-pressed]="unassignedOnly()" (click)="toggleUnassigned()"
               class="rounded-full px-space-sm py-1 font-label-sm text-label-sm font-semibold {{ unassignedOnly() ? 'bg-primary text-on-primary' : 'bg-surface-container-low text-on-surface-variant hover:bg-surface-container-high' }}">
               Non affectés
@@ -176,7 +181,7 @@
     </div>
   </div>
 
-  @if (showCreate()) {
+  @if (canCreate && showCreate()) {
     <app-incident-create [zones]="zones.zones()" (created)="onCreated($event)" (cancelled)="showCreate.set(false)" />
   }
 </app-shell>

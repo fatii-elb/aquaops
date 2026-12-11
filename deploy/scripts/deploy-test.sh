@@ -369,6 +369,9 @@ log "images pulled: ${JAVA_SERVICES[*]} at $IMAGE_TAG"
 # =============================================================================
 step "start containers"
 TOUCHED=1
+if [ "$WITH_INFRA" = true ]; then
+    bash "$REPO_ROOT/docs/keycloak/migrate-compose-data.sh" -p "$PROJECT" -f "$COMPOSE_APPS" -f "$COMPOSE_INFRA" --env-file "$ENV_FILE"
+fi
 compose up -d --no-build --pull never
 
 # =============================================================================
